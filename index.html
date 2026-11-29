@@ -1,1 +1,108 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>عيادتي - Clinic v4</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui;background:#f3f6fb;margin:0;padding:14px}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 2px 10px #0001}
+h1{margin:0;font-size:22px}input,select,button,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #ddd;margin:6px 0;font-size:16px}
+button{background:#0b7a55;color:#fff;border:0;font-weight:700}
+.top{display:flex;gap:8px}.top button{flex:1}.pill{padding:6px 10px;border-radius:20px;font-size:13px;display:inline-block}
+.ok{background:#d9f7e6}.off{background:#ffe3b3}.pat{border:1px solid #eee;border-radius:12px;padding:10px;margin:8px 0}
+small{color:#666}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>🏥 عيادتي <span id="clinicName"></span></h1>
+<div><span id="net" class="pill off">جاري الفحص...</span> <span id="count" class="pill ok">0 مريض</span></div>
+<small id="linkBox"></small>
+</div>
 
+<div class="card">
+<h3>➕ إضافة مريض - ظاهرة على طول</h3>
+<input id="name" placeholder="اسم المريض *">
+<input id="phone" placeholder="رقم التليفون">
+<input id="age" placeholder="السن" type="number">
+<input id="note" placeholder="ملاحظة / شكوى">
+<button onclick="addPatient()">حفظ المريض - على التليفون + السحابة</button>
+<small>لو النت قاطع، هيتحفظ على التليفون، وأول ما النت يجي هيطلع على السحابة لوحده.</small>
+</div>
+
+<div class="card">
+<input id="search" placeholder="🔍 ابحث باسم المريض..." oninput="render()">
+<div id="list"></div>
+</div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,collection,doc,setDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig={apiKey:"AIzaSyA0Nt7hsNp9n0k039MZBfs18bwZg7B8AxI",authDomain:"clinic-v4.firebaseapp.com",projectId:"clinic-v4",storageBucket:"clinic-v4.firebasestorage.app",messagingSenderId:"237813486276",appId:"1:237813486276:web:177f626fb811bdc15a6f91"};
+
+const params=new URLSearchParams(location.search);
+const clinicId=params.get("clinic")||"demo-clinic";
+document.getElementById("clinicName").textContent=" - "+clinicId;
+document.getElementById("linkBox").textContent="لينك العيادة: "+location.origin+location.pathname+"?clinic="+clinicId;
+
+const KEY="clinic_v4_"+clinicId;
+let patients=JSON.parse(localStorage.getItem(KEY)||"[]");
+let db=null;
+try{ const app=initializeApp(firebaseConfig); db=getFirestore(app); }catch(e){ console.log("firebase off",e); }
+
+function saveLocal(){ localStorage.setItem(KEY,JSON.stringify(patients)); render(); }
+
+async function syncToCloud(p){
+  if(!db||!navigator.onLine) return;
+  try{ await setDoc(doc(db,"clinics",clinicId,"patients",p.id),p); }catch(e){ console.log(e); }
+}
+async function syncAllToCloud(){
+  if(!db||!navigator.onLine) return;
+  for(let p of patients) await syncToCloud(p);
+}
+
+window.addPatient=()=>{
+  const name=document.getElementById("name").value.trim();
+  if(!name){ alert("اكتبي اسم المريض"); return; }
+  const p={id:Date.now().toString(),name,phone:document.getElementById("phone").value,age:document.getElementById("age").value,note:document.getElementById("note").value,created:new Date().toLocaleString("ar-EG"),synced:false};
+  patients.unshift(p); saveLocal(); syncToCloud(p);
+  document.getElementById("name").value="";document.getElementById("phone").value="";document.getElementById("age").value="";document.getElementById("note").value="";
+  alert("اتحفظ ✅ على التليفون، وهيطلع على السحابة لما النت يجي");
+};
+
+window.render=()=>{
+  const q=(document.getElementById("search").value||"").toLowerCase();
+  const el=document.getElementById("list");
+  document.getElementById("count").textContent=patients.length+" مريض";
+  const f=patients.filter(p=>p.name.toLowerCase().includes(q));
+  if(!f.length){ el.innerHTML="<p>مفيش مرضى لسه - دوسي إضافة مريض فوق 👆</p>"; return; }
+  el.innerHTML=f.map(p=>`<div class="pat"><b>${p.name}</b><br><small>${p.phone||""} - ${p.age||""} سنة - ${p.created}</small><br>${p.note||""}<br><button onclick="delPatient('${p.id}')" style="background:#c0392b;margin-top:6px">حذف</button></div>`).join("");
+};
+window.delPatient=(id)=>{ if(!confirm("تحذفي المريض؟"))return; patients=patients.filter(p=>p.id!==id); saveLocal(); };
+
+function updateNet(){
+  const n=document.getElementById("net");
+  if(navigator.onLine){ n.textContent="🟢 متصل بالسحابة - Online"; n.className="pill ok"; syncAllToCloud(); }
+  else{ n.textContent="🟠 شغال Offline - على التليفون"; n.className="pill off"; }
+}
+window.addEventListener("online",updateNet); window.addEventListener("offline",updateNet);
+
+// اسمع من السحابة، بس متضيعش اللي على التليفون
+if(db){
+  try{
+    onSnapshot(collection(db,"clinics",clinicId,"patients"),(snap)=>{
+      let cloud=[]; snap.forEach(d=>cloud.push(d.data()));
+      if(cloud.length){
+        let map={}; [...patients,...cloud].forEach(p=>map[p.id]=p);
+        patients=Object.values(map).sort((a,b)=>b.id-a.id);
+        saveLocal();
+      }
+    });
+  }catch(e){}
+}
+render(); updateNet();
+</script>
+</body>
+</html>
