@@ -378,5 +378,99 @@ document.addEventListener('click', (e)=>{
   }
 });
 </script>
+<style>
+/* ===== الشكل الجديد - بيبي بلو + أزرق غامق ===== */
+:root{ --dark:#0B2C5A; --dark2:#123F7A; --baby:#BFE3FF; --baby2:#EAF6FF; --white:#fff; }
+body{ background:var(--baby2) !important; font-family:system-ui !important; }
+/* الشريط اللي فوق */
+#newTopBar{
+  position:fixed; top:0; right:0; left:0; z-index:10001;
+  background:var(--dark); color:#fff;
+  display:flex; align-items:center; gap:8px; padding:10px;
+  direction:rtl;
+}
+#newTopBar button{
+  background:rgba(255,255,255,.12); color:#fff; border:0;
+  padding:9px 12px; border-radius:10px; font-weight:800; cursor:pointer; white-space:nowrap;
+}
+#newTopBar button.active{ background:var(--baby); color:var(--dark); }
+#newTopBar .title{ flex:1; text-align:center; font-weight:900; font-size:17px; line-height:1.2; }
+#newTopBar .title small{ display:block; font-size:12px; font-weight:700; opacity:.85; }
+#newTopBar .logout{ background:#FF8A65; color:#fff; }
+/* مسافة عشان المحتوى ميدخلش تحت الشريط */
+body{ padding-top:62px !important; }
+/* اخفي القايمة القديمة اللي كانت واكلة الشاشة */
+aside, nav, .sidebar, .menu, .drawer{ display:none !important; }
+/* القايمة اللي بتطلع لفوق */
+#newMenu{
+  position:fixed; inset:0; z-index:10000; background:rgba(11,44,90,.96);
+  display:none; padding:76px 14px 20px; overflow:auto; direction:rtl;
+}
+#newMenu.show{ display:block; animation:slideUp .3s ease; }
+@keyframes slideUp{ from{ transform:translateY(100%); opacity:0; } to{ transform:translateY(0); opacity:1; } }
+#newMenu .card{
+  background:var(--dark2); color:#fff; border:1px solid rgba(191,227,255,.3);
+  border-radius:14px; padding:16px; margin-bottom:10px;
+  display:flex; align-items:center; justify-content:space-between;
+  font-size:18px; font-weight:800; cursor:pointer;
+}
+#newMenu .card span{ font-size:22px; }
+#newMenu .card small{ display:block; font-size:13px; font-weight:500; color:var(--baby); margin-top:2px; }
+#newMenu .closeBtn{
+  width:100%; background:var(--baby); color:var(--dark); border:0;
+  padding:13px; border-radius:12px; font-weight:900; font-size:16px; margin-top:6px;
+}
+</style>
+
+<!-- الشريط العلوي -->
+<div id="newTopBar">
+  <button onclick="toggleNewMenu()">☰ القائمة</button>
+  <div class="title">نظام العيادة<small id="newDocName">دكتور</small></div>
+  <button onclick="setLangNew('ar')" class="active">العربية</button>
+  <button onclick="setLangNew('en')">English</button>
+  <button class="logout" onclick="logoutNew()">🚪 تسجيل الخروج</button>
+</div>
+
+<!-- القايمة اللي بتطلع لفوق -->
+<div id="newMenu">
+  <div class="card" onclick="goToSection('المرضى'); toggleNewMenu();"> <div>المرضى<small>ملف المريض والحجوزات</small></div> <span>🦷</span> </div>
+  <div class="card" onclick="goToSection('المخزون'); toggleNewMenu();"> <div>المخزون<small>متابعة الأدوية والمستلزمات</small></div> <span>📦</span> </div>
+  <div class="card" onclick="goToSection('المصروفات'); toggleNewMenu();"> <div>المصروفات<small>مصاريف العيادة اليومية</small></div> <span>💸</span> </div>
+  <div class="card" onclick="goToSection('الحضور'); toggleNewMenu();"> <div>الحضور والغياب<small>حضور السكرتيرة والمواعيد</small></div> <span>🕐</span> </div>
+  <div class="card" onclick="goToSection('التقارير'); toggleNewMenu();"> <div>التقارير<small>تقارير الحجوزات والإيرادات</small></div> <span>📊</span> </div>
+  <div class="card" onclick="goToSection('الإعدادات'); toggleNewMenu();"> <div>الإعدادات<small>إعدادات العيادة والباسورد</small></div> <span>⚙️</span> </div>
+  <button class="closeBtn" onclick="toggleNewMenu()">إغلاق القائمة ✕</button>
+</div>
+
+<script>
+function toggleNewMenu(){
+  document.getElementById('newMenu').classList.toggle('show');
+}
+function setLangNew(l){
+  // بيغير شكل الزرار بس، اللغة الأصلية بتفضل زي ما هي في السيستم
+  document.querySelectorAll('#newTopBar button').forEach(b=>b.classList.remove('active'));
+  event.target.classList.add('active');
+}
+function logoutNew(){
+  if(confirm('متأكدة عايزة تخرجي؟')) location.reload();
+}
+function goToSection(word){
+  // بيدور على أي زرار أو لينك جوة السيستم فيه نفس الكلمة ويدوس عليه
+  var all = document.querySelectorAll('button, a, [onclick], li, div');
+  for(var el of all){
+    if(el.textContent && el.textContent.trim().includes(word) && el.offsetParent !== null){
+      // متدوسش على الكارت بتاع القايمة الجديدة نفسها
+      if(el.closest && el.closest('#newMenu')) continue;
+      el.click(); return;
+    }
+  }
+  alert('افتحي قسم: ' + word);
+}
+// اسم الدكتور من اللينك
+try{
+  var d = new URLSearchParams(location.search).get('doctor');
+  if(d) document.getElementById('newDocName').textContent = decodeURIComponent(d);
+}catch(e){}
+</script>
 </body>
 </html>
