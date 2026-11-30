@@ -1,61 +1,90 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>إدارة العيادة - كاملة</title>
-<style>*{box-sizing:border-box;font-family:system-ui}body{background:#f5f0ff;margin:0;padding:14px}.card{background:#fff;border-radius:16px;padding:16px;max-width:620px;margin:auto}h2{text-align:center;color:#6a1b9a}label{display:block;margin:10px 0 4px;font-weight:700}input{width:100%;padding:12px;border:1px solid #ddd;border-radius:10px}button{padding:11px 10px;border:0;border-radius:10px;font-weight:800;cursor:pointer;color:#fff}.add{width:100%;background:#7b1fa2;padding:13px;margin-top:12px}.doc{background:#faf5ff;border:1px solid #e1bee7;border-radius:12px;padding:12px;margin-top:12px}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.row button{flex:1}.wa{background:#25D366}.open{background:#1976d2}.copy{background:#2e7d32}.lock{background:#ef6c00}.unlock{background:#00897b}.del{background:#c62828}.link{word-break:break-all;background:#eee;padding:8px;border-radius:8px;font-size:13px;direction:ltr;text-align:left;margin-top:8px}small{color:#666}.badge{display:inline-block;padding:3px 8px;border-radius:20px;font-size:12px;color:#fff}.on{background:#2e7d32}.off{background:#c62828}.trial{background:#ef6c00}</style>
+<title>إدارة العيادة - كاملة - Firebase</title>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+<style>*{box-sizing:border-box;font-family:system-ui}body{background:#f5f0ff;margin:0;padding:14px}.card{background:#fff;border-radius:16px;padding:16px;max-width:640px;margin:auto}h2{text-align:center;color:#6a1b9a}label{display:block;margin:10px 0 4px;font-weight:700}input{width:100%;padding:12px;border:1px solid #ddd;border-radius:10px}button{padding:11px 10px;border:0;border-radius:10px;font-weight:800;cursor:pointer;color:#fff}.add{width:100%;background:#7b1fa2;padding:13px;margin-top:12px}.doc{background:#faf5ff;border:1px solid #e1bee7;border-radius:12px;padding:12px;margin-top:12px}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.row button{flex:1}.wa{background:#25D366}.open{background:#1976d2}.copy{background:#2e7d32}.lock{background:#ef6c00}.unlock{background:#00897b}.del{background:#c62828}.link{word-break:break-all;background:#eee;padding:8px;border-radius:8px;font-size:13px;direction:ltr;text-align:left;margin-top:8px}small{color:#666}.badge{display:inline-block;padding:3px 8px;border-radius:20px;font-size:12px;color:#fff}.on{background:#2e7d32}.off{background:#c62828}.trial{background:#ef6c00}.status{text-align:center;font-size:13px;color:#666}</style>
 </head>
 <body><div class="card">
-<h2>👩‍⚕️ إدارة العيادة - الكاملة</h2>
-<label>اسم الدكتور</label><input id="name" placeholder="مثال: ماهر">
+<h2>👩‍⚕️ إدارة العيادة - Firebase</h2>
+<p class="status" id="status">جارٍ الاتصال بـ Firebase...</p>
+<label>اسم الدكتور</label><input id="name" placeholder="مثال: أمنية">
 <label>رقم واتساب الدكتور - بكود الدولة</label><input id="phone" placeholder="مثال: 201012345678">
 <label>باسورد الدكتور</label><input id="passDoc" value="0000">
-<label>باسورد السكرتيرة</label><input id="passSec" value="1212">
+<label>باسورد السكرتيرة</label><input id="passSec" value="1111">
 <label>تاريخ البداية - التجربة 30 يوم</label><input id="startDate" type="date">
-<button class="add" onclick="addDoctor()">➕ إضافة / تحديث دكتور</button>
+<button class="add" onclick="addDoctor()">➕ إضافة / تحديث دكتور في Firebase</button>
 <div id="list"></div>
 </div>
 <script>
-const BASE="https://omniasoffa608-prog.github.io/clinic-v4-final/index.html";
-let doctors=JSON.parse(localStorage.getItem("clinic_v4_doctors_full")||"[]");
-if(!document.getElementById("startDate").value) document.getElementById("startDate").value=new Date().toISOString().slice(0,10);
-function save(){localStorage.setItem("clinic_v4_doctors_full",JSON.stringify(doctors));render();}
-function addDoctor(){
- const name=document.getElementById("name").value.trim();
- const phone=document.getElementById("phone").value.trim();
- const passDoc=document.getElementById("passDoc").value.trim()||"0000";
- const passSec=document.getElementById("passSec").value.trim()||"1212";
- const start=document.getElementById("startDate").value||new Date().toISOString().slice(0,10);
- if(!name) return alert("اكتبي اسم الدكتور");
- let d=doctors.find(x=>x.name===name);
- if(d){d.phone=phone;d.passDoc=passDoc;d.passSec=passSec;d.start=start;}
- else doctors.push({name,phone,passDoc,passSec,start,locked:false,settings:""});
- document.getElementById("name").value="";document.getElementById("phone").value="";
- save();alert("تم ✅ "+name);
+const firebaseConfig = {
+  apiKey: "AIzaSyA0Nt7hsNp9n0k039MZBfs18bwZg7B8AxI",
+  authDomain: "clinic-v4.firebaseapp.com",
+  projectId: "clinic-v4",
+  storageBucket: "clinic-v4.firebasestorage.app",
+  messagingSenderId: "237813486276",
+  appId: "1:237813486276:web:177f626fb811bdc15a6f91"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const BASE = "https://omniasoffa608-prog.github.io/clinic-v4-final/index.html";
+let doctors = [];
+if(!document.getElementById("startDate").value) document.getElementById("startDate").value = new Date().toISOString().slice(0,10);
+
+db.collection("doctors").onSnapshot((snap)=>{
+  doctors = [];
+  snap.forEach(d=> doctors.push({id:d.id, ...d.data()}));
+  document.getElementById("status").textContent = "متصل بـ Firebase ✅ - عدد الدكاترة: " + doctors.length;
+  render();
+}, (err)=>{
+  document.getElementById("status").textContent = "مشكلة في الاتصال: " + err.message;
+});
+
+async function addDoctor(){
+  const name = document.getElementById("name").value.trim();
+  const phone = document.getElementById("phone").value.trim();
+  const passDoc = document.getElementById("passDoc").value.trim() || "0000";
+  const passSec = document.getElementById("passSec").value.trim() || "1111";
+  const start = document.getElementById("startDate").value || new Date().toISOString().slice(0,10);
+  if(!name) return alert("اكتبي اسم الدكتور");
+  // id = اسم الدكتور، عشان index.html يلاقيه بنفس الاسم
+  await db.collection("doctors").doc(name).set({
+    name, phone, passDoc, passSec, start,
+    locked: false,
+    settings: "",
+    updatedAt: new Date().toISOString()
+  }, {merge:true});
+  document.getElementById("name").value=""; document.getElementById("phone").value="";
+  alert("تم ✅ اتسجل في Firebase - " + name + " - باسورد الدكتور: " + passDoc);
 }
-function linkOf(n){return BASE+"?doctor="+encodeURIComponent(n);}
-function copyLink(n){navigator.clipboard.writeText(linkOf(n)).then(()=>alert("اتنسخ ✅"));}
-function openDoc(n){window.open(linkOf(n),"_blank");}
+function linkOf(n){ return BASE + "?doctor=" + encodeURIComponent(n); }
+function copyLink(n){ navigator.clipboard.writeText(linkOf(n)).then(()=>alert("اتنسخ ✅")); }
+function openDoc(n){ window.open(linkOf(n), "_blank"); }
 function wa(n){
- let d=doctors.find(x=>x.name===n);
- if(!d||!d.phone) return alert("اكتبي رقم الواتساب الأول");
- let msg="أهلاً دكتور "+n+" 🦷\nده لينك سيستم العيادة الخاص بيك:\n"+linkOf(n)+"\nباسورد الدكتور: "+d.passDoc+"\nباسورد السكرتيرة: "+d.passSec;
- window.open("https://wa.me/"+d.phone+"?text="+encodeURIComponent(msg),"_blank");
+  let d = doctors.find(x=>x.name===n);
+  if(!d || !d.phone) return alert("اكتبي رقم الواتساب الأول واعملي تحديث");
+  let msg = "أهلاً دكتور " + n + " 🦷\nده لينك سيستم العيادة الخاص بيك:\n" + linkOf(n) + "\nباسورد الدكتور: " + d.passDoc + "\nباسورد السكرتيرة: " + d.passSec;
+  window.open("https://wa.me/" + d.phone + "?text=" + encodeURIComponent(msg), "_blank");
 }
-function toggleLock(n){
- let d=doctors.find(x=>x.name===n); d.locked=!d.locked; save();
+async function toggleLock(n){
+  let d = doctors.find(x=>x.name===n);
+  await db.collection("doctors").doc(n).update({locked: !d.locked});
+}
+async function delDoctor(n){
+  if(confirm("تمسحي " + n + " ؟")) await db.collection("doctors").doc(n).delete();
 }
 function daysLeft(d){
- let s=new Date(d.start); let now=new Date(); let diff=Math.floor((now-s)/(1000*60*60*24)); return 30-diff;
+  let s = new Date(d.start); let now = new Date();
+  return 30 - Math.floor((now - s)/(1000*60*60*24));
 }
-function delDoctor(n){if(confirm("تمسحي "+n+" ؟")){doctors=doctors.filter(x=>x.name!==n);save();}}
 function render(){
- let el=document.getElementById("list");
- if(!doctors.length){el.innerHTML="<p style='text-align:center'>لسه مفيش دكاترة</p>";return;}
- el.innerHTML=doctors.map(d=>{
-  let left=daysLeft(d); let expired=left<=0;
-  let status=d.locked?`<span class="badge off">🔒 مقفول يدوي</span>`:expired?`<span class="badge off">⛔ انتهت التجربة</span>`:left<=5?`<span class="badge trial">⚠️ باقي ${left} يوم</span>`:`<span class="badge on">✅ شغال - باقي ${left} يوم</span>`;
-  return `<div class="doc"><b>🩺 ${d.name}</b> ${status}<br><small>📱 ${d.phone||"مفيش رقم"} | باسورد دكتور: ${d.passDoc} | سكرتيرة: ${d.passSec} | بداية: ${d.start}</small><br><small>⚙️ آخر تغيير في الإعدادات: ${d.settings||"مفيش تغيير لسه"}</small><div class="link">${linkOf(d.name)}</div><div class="row"><button class="wa" onclick="wa('${d.name}')">💬 واتساب</button><button class="open" onclick="openDoc('${d.name}')">🔓 فتح</button><button class="copy" onclick="copyLink('${d.name}')">📋 نسخ</button></div><div class="row"><button class="${d.locked?'unlock':'lock'}" onclick="toggleLock('${d.name}')">${d.locked?'✅ فك القفل':'🔒 قفل'}</button><button class="del" onclick="delDoctor('${d.name}')">🗑️ حذف</button></div></div>`
- }).join("");
+  let el = document.getElementById("list");
+  if(!doctors.length){ el.innerHTML = "<p style='text-align:center'>لسه مفيش دكاترة في Firebase</p>"; return; }
+  el.innerHTML = doctors.map(d=>{
+    let left = daysLeft(d); let expired = left <= 0;
+    let status = d.locked ? `<span class="badge off">🔒 مقفول يدوي</span>` : expired ? `<span class="badge off">⛔ انتهت التجربة</span>` : left<=5 ? `<span class="badge trial">⚠️ باقي ${left} يوم</span>` : `<span class="badge on">✅ شغال - باقي ${left} يوم</span>`;
+    return `<div class="doc"><b>🩺 ${d.name}</b> ${status}<br><small>📱 ${d.phone||"مفيش رقم"} | باسورد دكتور: ${d.passDoc} | سكرتيرة: ${d.passSec} | بداية: ${d.start}</small><br><small>⚙️ آخر تغيير في الإعدادات: ${d.settings||"مفيش تغيير لسه"}</small><div class="link">${linkOf(d.name)}</div><div class="row"><button class="wa" onclick="wa('${d.name}')">💬 واتساب</button><button class="open" onclick="openDoc('${d.name}')">🔓 فتح</button><button class="copy" onclick="copyLink('${d.name}')">📋 نسخ</button></div><div class="row"><button class="${d.locked?'unlock':'lock'}" onclick="toggleLock('${d.name}')">${d.locked?'✅ فك القفل':'🔒 قفل'}</button><button class="del" onclick="delDoctor('${d.name}')">🗑️ حذف</button></div></div>`
+  }).join("");
 }
-render();
 </script></body></html>
