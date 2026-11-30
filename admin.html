@@ -1,1 +1,81 @@
-
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>إدارة - نظام العيادة</title>
+<style>
+*{box-sizing:border-box;font-family:Arial}
+body{margin:0;background:#f3f6f8}
+header{background:#0f766e;color:#fff;padding:14px;text-align:center;font-size:18px;font-weight:bold}
+.main{padding:14px;max-width:700px;margin:auto}
+.card{background:#fff;padding:16px;border-radius:12px;margin-bottom:12px;box-shadow:0 2px 8px #0001}
+input{width:100%;padding:11px;margin:6px 0;border:1px solid #ddd;border-radius:8px}
+.btn{background:#0f766e;color:#fff;border:0;padding:11px;border-radius:8px;cursor:pointer;font-weight:bold;width:100%;margin-top:6px}
+.btn-green{background:#16a34a}
+.btn-red{background:#dc2626}
+.btn-gray{background:#64748b}
+.doctor{border:1px solid #eee;padding:12px;border-radius:10px;margin-top:10px}
+.small{color:#666;font-size:13px}
+.locked{color:#dc2626;font-weight:bold}
+.opened{color:#16a34a;font-weight:bold}
+</style>
+</head>
+<body>
+<header>🦷 إدارة نظام العيادة</header>
+<div class="main">
+<div class="card">
+<h3>➕ إضافة دكتور جديد</h3>
+<input id="dName" placeholder="اسم الدكتور - مثال: ماجد">
+<input id="cName" placeholder="اسم العيادة">
+<input id="dPhone" placeholder="رقم واتساب الدكتور">
+<input id="dPass" placeholder="الباسورد - مثال: 3333">
+<button class="btn" onclick="addDoctor()">إضافة الدكتور</button>
+</div>
+<div class="card">
+<h3>👨‍⚕️ الدكاترة</h3>
+<div id="list"></div>
+</div>
+</div>
+<script>
+let doctors = JSON.parse(localStorage.getItem('doctors')||'[]');
+function addDoctor(){
+let name=document.getElementById('dName').value.trim();
+let clinic=document.getElementById('cName').value.trim();
+let phone=document.getElementById('dPhone').value.trim();
+let pass=document.getElementById('dPass').value.trim();
+if(!name||!phone||!pass){alert('اكتبي الاسم والرقم والباسورد');return}
+let date=new Date(); date.setDate(date.getDate()+30);
+let exp=date.toISOString().split('T')[0];
+let link='https://omniasoffa608-prog.github.io/clinic/v2.html?doctor='+encodeURIComponent(name);
+doctors.push({name,clinic,phone,pass,link,exp,locked:false});
+localStorage.setItem('doctors',JSON.stringify(doctors));
+document.getElementById('dName').value='';document.getElementById('cName').value='';document.getElementById('dPhone').value='';document.getElementById('dPass').value='';
+render();
+}
+function toggleLock(i){doctors[i].locked=!doctors[i].locked;localStorage.setItem('doctors',JSON.stringify(doctors));render()}
+function delDoctor(i){if(confirm('تحذفي الدكتور؟')){doctors.splice(i,1);localStorage.setItem('doctors',JSON.stringify(doctors));render()}}
+function sendWhats(i){
+let d=doctors[i];
+let msg=`نظام العيادة\n🌸 أهلاً دكتور ${d.name}\nده لينك السيستم بتاع حضرتك:\n${d.link}\nالباسورد: ${d.pass}\nأول شهر مجاني لحد ${d.exp}`;
+let url='https://wa.me/'+d.phone.replace(/[^0-9]/g,'')+'?text='+encodeURIComponent(msg);
+window.open(url,'_blank');
+}
+function render(){
+let h=document.getElementById('list');
+if(doctors.length==0){h.innerHTML='<p class="small">لسه مفيش دكاترة</p>';return}
+h.innerHTML=doctors.map((d,i)=>`
+<div class="doctor">
+<b>د. ${d.name}</b> - ${d.clinic||''}<br>
+<span class="small">تليفون: ${d.phone} | باسورد: ${d.pass} | مجاني لحد: ${d.exp}</span><br>
+<span class="${d.locked?'locked':'opened'}">${d.locked?'🔒 مقفول':'🟢 مفتوح'}</span><br>
+<span class="small">${d.link}</span>
+<button class="btn btn-green" onclick="sendWhats(${i})">📱 ابعت واتس للدكتور</button>
+<button class="btn ${d.locked?'btn-green':'btn-red'}" onclick="toggleLock(${i})">${d.locked?'فتح للدكتور':'قفل على الدكتور'}</button>
+<button class="btn btn-gray" onclick="delDoctor(${i})">حذف</button>
+</div>`).join('');
+}
+render();
+</script>
+</body>
+</html>
