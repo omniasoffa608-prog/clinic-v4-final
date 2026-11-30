@@ -325,5 +325,58 @@ renderAll();
 </script>
 <!-- زرار استرجاع الباك اب - حطيه في الإعدادات -->
 <div style="margin-top:10px"><label style="background:#f59e0b;padding:11px;border-radius:8px;display:block;text-align:center;cursor:pointer;font-weight:bold">📂 استرجاع نسخة احتياطية من التليفون<input type="file" accept=".json" onchange="restoreBackup(event)" style="display:none"></label></div>
+<style>
+/* تصليح القايمة على الموبايل */
+@media (max-width: 900px){
+  #sidebar, .sidebar, aside{
+    transform: translateX(100%) !important;
+    transition: transform .3s ease !important;
+    z-index: 9999 !important;
+    position: fixed !important;
+    top: 0 !important; right: 0 !important; bottom: 0 !important;
+    width: 280px !important; max-width: 85vw !important;
+    box-shadow: -5px 0 20px rgba(0,0,0,.3) !important;
+  }
+  #sidebar.open, .sidebar.open, aside.open{
+    transform: translateX(0) !important;
+  }
+  #sidebarOverlay{
+    display:none; position:fixed; inset:0;
+    background:rgba(0,0,0,.5); z-index:9998;
+  }
+  #sidebarOverlay.show{ display:block; }
+  #menuBtn{
+    display:flex !important; position:fixed !important;
+    top:10px; right:10px; z-index:10000 !important;
+    width:44px; height:44px; align-items:center; justify-content:center;
+    background:#0f766e; color:#fff; border:0; border-radius:10px;
+    font-size:22px; cursor:pointer;
+  }
+}
+</style>
+<button id="menuBtn" onclick="toggleSidebar()">☰</button>
+<div id="sidebarOverlay" onclick="toggleSidebar()"></div>
+<script>
+function toggleSidebar(){
+  var s = document.querySelector('#sidebar, .sidebar, aside');
+  var o = document.getElementById('sidebarOverlay');
+  if(!s) return;
+  s.classList.toggle('open');
+  if(o) o.classList.toggle('show', s.classList.contains('open'));
+}
+// اقفل القايمة أول ما تفتح الصفحة على الموبايل
+document.addEventListener('DOMContentLoaded', ()=>{
+  if(window.innerWidth < 900){
+    var s = document.querySelector('#sidebar, .sidebar, aside');
+    if(s) s.classList.remove('open');
+  }
+});
+// اقفلها لما تدوس على أي لينك جواها
+document.addEventListener('click', (e)=>{
+  if(e.target.closest('#sidebar a, .sidebar a, aside a')){
+    if(window.innerWidth < 900) toggleSidebar();
+  }
+});
+</script>
 </body>
 </html>
