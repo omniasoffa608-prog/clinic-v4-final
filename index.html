@@ -3,63 +3,143 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>نظام العيادة - الدكتور</title>
+<title>نظام العيادة</title>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 <style>
-*{box-sizing:border-box;font-family:Arial}
-body{margin:0;background:#f3f6f8;display:flex}
-.sidebar{width:230px;background:#0f766e;color:#fff;min-height:100vh;padding:14px;transition:0.3s;position:fixed;right:0;top:0;bottom:0;z-index:10}
-.sidebar.closed{width:0;padding:0;overflow:hidden}
-.sidebar h3{margin:0 0 10px;text-align:center}
-.sidebar button{width:100%;background:#ffffff22;color:#fff;border:0;padding:11px;margin:5px 0;border-radius:8px;cursor:pointer;text-align:right;font-size:15px}
-.sidebar button.active{background:#fff;color:#0f766e;font-weight:bold}
-.main{flex:1;margin-right:230px;padding:14px;transition:0.3s;width:100%}
-.main.full{margin-right:0}
-.topbar{background:#fff;padding:10px 14px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;box-shadow:0 2px 8px #0001}
-.menuBtn{background:#0f766e;color:#fff;border:0;padding:9px 14px;border-radius:8px;cursor:pointer;font-weight:bold}
-.card{background:#fff;padding:16px;border-radius:12px;margin-bottom:12px;box-shadow:0 2px 8px #0001}
-input,select{width:100%;padding:11px;margin:6px 0;border:1px solid #ddd;border-radius:8px}
-.btn{background:#0f766e;color:#fff;border:0;padding:11px;border-radius:8px;cursor:pointer;font-weight:bold;width:100%;margin-top:6px}
-.btn-red{background:#dc2626}
-.hidden{display:none}
-.small{color:#666;font-size:13px}
-.lockBox{max-width:420px;margin:60px auto;background:#fff;padding:20px;border-radius:14px;text-align:center;width:95%}
-.badge{background:#fef3c7;color:#92400e;padding:4px 10px;border-radius:20px;font-size:12px}
+*{box-sizing:border-box}
+:root{ --dark:#0B2C5A; --dark2:#123F7A; --baby:#BFE3FF; --baby2:#EAF6FF; }
+body{margin:0;background:var(--baby2);font-family:system-ui;padding-top:62px}
+.hidden{display:none !important}
+input,select{width:100%;padding:11px;margin:5px 0;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;background:#fff}
+.btn{background:var(--dark);color:#fff;border:0;padding:11px;border-radius:8px;cursor:pointer;font-weight:800;width:100%;margin-top:6px;font-size:15px}
+.card{background:#fff;padding:14px;border-radius:12px;margin:12px;box-shadow:0 2px 8px rgba(11,44,90,.08)}
+.small{font-size:12px;color:#64748b}
+#newTopBar{position:fixed;top:0;right:0;left:0;z-index:10001;background:var(--dark);color:#fff;display:flex;align-items:center;gap:8px;padding:10px}
+#newTopBar button{background:rgba(255,255,255,.12);color:#fff;border:0;padding:9px 12px;border-radius:10px;font-weight:800;cursor:pointer;white-space:nowrap}
+#newTopBar .title{flex:1;text-align:center;font-weight:900;font-size:17px;line-height:1.2}
+#newTopBar .title small{display:block;font-size:12px;font-weight:700;opacity:.85}
+#newTopBar .logout{background:#FF8A65}
+#newMenu{position:fixed;inset:0;z-index:10000;background:rgba(11,44,90,.96);display:none;padding:76px 14px 20px;overflow:auto}
+#newMenu.show{display:block}
+#newMenu .card{background:var(--dark2);color:#fff;border:1px solid rgba(191,227,255,.3);border-radius:14px;padding:16px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;font-size:18px;font-weight:800;cursor:pointer}
+#newMenu .card span{font-size:22px}
+#newMenu .card small{display:block;font-size:13px;font-weight:500;color:var(--baby);margin-top:2px}
+#newMenu .closeBtn{width:100%;background:var(--baby);color:var(--dark);border:0;padding:13px;border-radius:12px;font-weight:900;font-size:16px;margin-top:6px}
+#loginBox{max-width:420px;margin:30px auto;background:#fff;padding:20px;border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,.1)}
+#loginBox h2{text-align:center;color:var(--dark)}
+.item{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:10px;margin:6px 0}
+.delBtn{background:#FEF2F2;color:#DC2626;border:1px solid #FECACA;padding:6px 10px;border-radius:8px;cursor:pointer;font-weight:800;margin-top:6px}
+.syncBar{background:#FFFBEB;color:#92400E;padding:8px;border-radius:8px;text-align:center;font-size:13px;font-weight:700;margin:12px}
 </style>
 </head>
 <body>
-
-<div id="loginBox" class="lockBox">
-<h2>🦷 <span id="clinicNameLogin">نظام العيادة</span></h2>
-<p>دكتور <b id="docNameLogin"></b></p>
-<p class="small">اختار انت داخل كمين؟</p>
+<div id="loginBox">
+<h2 id="clinicNameLogin">نظام العيادة</h2>
+<p style="text-align:center" class="small" id="loginDoctorInfo">دخل الباسورد عشان تفتحي النظام</p>
+<p style="text-align:center" class="small" id="loginSpecialty"></p>
 <select id="roleSelect"><option value="doctor">دكتور</option><option value="secretary">سكرتيرة</option></select>
-<input type="password" id="passInput" placeholder="اكتب الباسورد">
+<input type="password" id="passInput" placeholder="الباسورد">
 <button class="btn" onclick="checkPass()">دخول</button>
-<p class="small" id="loginMsg"></p>
-<p class="small" id="syncStatus">⏳ جاري الاتصال بـ Firebase...</p>
+<p id="loginMsg" style="text-align:center;color:#dc2626;font-weight:700"></p>
+<p class="small" style="text-align:center">الدكتور: 12345 - السكرتيرة: 48 (لو الإدارة مغيرتهمش)</p>
 </div>
-
-<div id="app" class="hidden" style="display:flex;width:100%">
-<div class="sidebar" id="sidebar">
-<h3>🦷 <span id="sideClinic">العيادة</span></h3>
-<p style="text-align:center;font-size:13px"><span id="roleLabel"></span> : <span id="sideDoc"></span></p>
-<span id="menuButtons"></span>
-<button onclick="downloadBackup()" style="background:#f59e0b;color:#000;margin-top:14px">💾 تحميل نسخة احتياطية على التليفون</button>
-<button onclick="logout()" style="background:#dc2626">🚪 خروج</button>
+<div id="app" class="hidden">
+<div id="newTopBar">
+<button onclick="toggleNewMenu()">☰ القائمة</button>
+<div class="title">نظام العيادة<small id="newDocName">دكتور</small></div>
+<button onclick="logoutNew()">🚪 خروج</button>
 </div>
-<div class="main" id="main">
-<div class="topbar">
-<button class="menuBtn" onclick="toggleMenu()">☰ القايمة</button>
-<b id="topTitle">الحجوزات</b>
-<span class="small" id="todayDate"></span>
+<div id="newMenu">
+<div class="card" onclick="openSec('bookings')"><div>الحجوزات<small>حجز موعد جديد</small></div><span>📅</span></div>
+<div class="card" onclick="openSec('patients')"><div>المرضى<small>ملف المريض والحجوزات</small></div><span>🦷</span></div>
+<div class="card" onclick="openSec('stock')"><div>المخزون<small>متابعة الأدوية والمستلزمات</small></div><span>📦</span></div>
+<div class="card" onclick="openSec('expenses')"><div>المصروفات<small>مصاريف العيادة اليومية</small></div><span>💸</span></div>
+<div class="card" onclick="openSec('attendance')"><div>الحضور والغياب<small>للسكرتيرة بس</small></div><span>🕐</span></div>
+<div class="card" onclick="openSec('reports')"><div>التقارير<small>للدكتور بس</small></div><span>📊</span></div>
+<div class="card" onclick="openSec('settings')"><div>الإعدادات<small>للدكتور بس</small></div><span>⚙️</span></div>
+<button class="closeBtn" onclick="toggleNewMenu()">إغلاق القائمة ✕</button>
 </div>
-<!-- هنا هيتحط الجزء 2 -->
-<div id="sectionsArea"></div>
+<div id="main">
+<div id="syncStatus" class="syncBar hidden">⚠️ مفيش نت - بيحفظ في التليفون مؤقتا، وهيترفع لوحده أول ما النت يرجع</div>
+<div id="sec-bookings" class="card sec">
+<h3>📅 الحجوزات</h3>
+<input id="bkName" placeholder="اسم المريض">
+<input id="bkPhone" placeholder="رقم المريض">
+<input type="date" id="bkDate">
+<input id="bkTime" placeholder="الوقت - مثال: 5 مساء">
+<input type="number" id="bkTotal" placeholder="إجمالي المبلغ">
+<input type="number" id="bkPaid" placeholder="اللي دفعه المريض">
+<button class="btn" onclick="addBooking()">إضافة حجز</button>
+<div id="bkList" style="margin-top:12px"></div>
+</div>
+<div id="sec-patients" class="card sec hidden">
+<h3>👤 ملف المريض</h3>
+<input id="pName" placeholder="اسم المريض">
+<input id="pPhone" placeholder="رقم المريض">
+<input id="pNote" placeholder="التشخيص / ملاحظات">
+<button class="btn" onclick="addPatient()">حفظ المريض</button>
+<div id="pList" style="margin-top:12px"></div>
+</div>
+  <div id="sec-stock" class="card sec hidden">
+<h3>📦 المخزون</h3>
+<input id="sName" placeholder="اسم الصنف">
+<input type="number" id="sQty" placeholder="الكمية">
+<input type="number" id="sPrice" placeholder="السعر">
+<button class="btn" onclick="addStock()">إضافة مخزون</button>
+<div id="sList" style="margin-top:12px"></div>
+</div>
+<div id="sec-expenses" class="card sec hidden">
+<h3>💸 المصروفات</h3>
+<input id="eName" placeholder="وصف المصروف">
+<input type="number" id="eAmount" placeholder="المبلغ">
+<button class="btn" onclick="addExpense()">إضافة مصروف</button>
+<div id="eList" style="margin-top:12px"></div>
+</div>
+<div id="sec-attendance" class="card sec hidden">
+<h3>🕐 الحضور والغياب - للسكرتيرة بس</h3>
+<button class="btn" onclick="addAttendance('حضور')">✅ حضور</button>
+<button class="btn" style="background:#dc2626" onclick="addAttendance('غياب')">❌ غياب</button>
+<button class="btn" style="background:#f59e0b" onclick="addAttendance('إجازة')">🌴 إجازة</button>
+<div id="aList" style="margin-top:12px"></div>
+</div>
+<div id="sec-reports" class="card sec hidden">
+<h3>📊 التقارير - للدكتور بس</h3>
+<p>عدد المرضى: <b id="rPat"></b></p>
+<p>عدد الحجوزات: <b id="rBook"></b></p>
+<p>إجمالي فلوس المرضى: <b id="rTotal"></b> جنيه</p>
+<p>المرضى دفعوا: <b id="rPaid"></b> جنيه</p>
+<p>فاضل على المرضى: <b id="rRemain"></b> جنيه</p>
+<hr>
+<p>المصروفات اليدوية: <b id="rExpManual"></b> جنيه</p>
+<p>مصروفات المخزون: <b id="rExpStock"></b> جنيه</p>
+<p>إجمالي المصروفات: <b id="rExpTotal"></b> جنيه</p>
+<p><b>صافي الدخل: <span id="rNet"></span> جنيه</b></p>
+<hr>
+<p><b>مقارنة الشهور:</b></p>
+<div id="rMonths"></div>
+<hr>
+<p><b>تقرير حضور السكرتيرة:</b></p>
+<div id="rAttendance"></div>
+</div>
+<div id="sec-settings" class="card sec hidden">
+<h3>⚙️ الإعدادات - للدكتور بس</h3>
+<input id="setDocName" placeholder="اسم الدكتور">
+<select id="setDocSpecialty"><option value="">اختر التخصص</option><option>أسنان</option><option>جلدية</option><option>أطفال</option><option>نساء وتوليد</option><option>عيون</option><option>عظام</option><option>باطنة</option><option>أنف وأذن</option><option>نفسية</option><option>تغذية</option><option>علاج طبيعي</option><option>أخرى</option></select>
+<input id="setDocPhone" placeholder="رقم تليفون الدكتور">
+<input id="setDocAddress" placeholder="عنوان الدكتور / العيادة">
+<input id="setClinic" placeholder="اسم العيادة">
+<input id="setSecName" placeholder="اسم السكرتيرة">
+<input id="setDocPass" placeholder="باسورد الدكتور الجديد - سيبه فاضي لو مش هتغيره">
+<input id="setSecPass" placeholder="باسورد السكرتيرة">
+<button class="btn" onclick="saveSettings()">حفظ الإعدادات</button>
+<p class="small" id="setMsg"></p>
+<hr>
+<button class="btn" style="background:#f59e0b" onclick="downloadBackup()">⬇️ تحميل نسخة احتياطية</button>
+<label style="background:#0B2C5A;color:#fff;padding:11px;border-radius:8px;display:block;text-align:center;cursor:pointer;font-weight:bold;margin-top:8px">📂 استرجاع نسخة احتياطية من التليفون<input type="file" accept=".json" onchange="restoreBackup(event)" style="display:none"></label>
 </div>
 </div>
-
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</div>
 <script>
 const firebaseConfig = {
   apiKey: "AIzaSyA0Nt7hsNp9n0k039MZBfs18bwZg7B8AxI",
@@ -71,406 +151,276 @@ const firebaseConfig = {
 };
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
-db.enablePersistence().catch(()=>{});
-let params=new URLSearchParams(location.search);
-let doctorName=params.get('doctor')||'الدكتور';
-let currentRole='doctor';
-let myDoctor=null;
-document.getElementById('docNameLogin').innerText=doctorName;
-document.getElementById('sideDoc').innerText=doctorName;
-document.getElementById('todayDate').innerText=new Date().toLocaleDateString('ar-EG');
-let key='clinic_'+doctorName+'_';
-function getLocal(k){return JSON.parse(localStorage.getItem(key+k)||'[]')}
-function setLocal(k,v){localStorage.setItem(key+k,JSON.stringify(v)); syncToFirebase(k,v);}
-async function syncToFirebase(k,v){
-try{ await db.collection('clinics').doc(doctorName).collection('data').doc(k).set({items:v, updatedAt:new Date().toISOString()}); document.getElementById('syncStatus').innerText='✅ متزامن مع Firebase'; }catch(e){ document.getElementById('syncStatus').innerText='📴 أوف لاين - هتتزامن لما النت يرجع'; }
+db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+let currentRole = 'doctor';
+let doctorName = '';
+let mySettings = null;
+let doctorNotFound = false;
+let isOfflineMode = false;
+let cache = { bookings:[], patients:[], stock:[], expenses:[], attendance:[] };
+function getDoctorId(){
+  let d = new URLSearchParams(location.search).get('doctor');
+  if(!d) return 'main';
+  return d.trim().toLowerCase().replace(/\s+/g,'-');
 }
-async function loadFromFirebase(){
-try{ let snap=await db.collection('clinics').doc(doctorName).collection('data').get();
-snap.forEach(d=>{ localStorage.setItem(key+d.id, JSON.stringify(d.data().items||[])); });
-document.getElementById('syncStatus').innerText='✅ متزامن مع Firebase';
-}catch(e){ document.getElementById('syncStatus').innerText='📴 أوف لاين - شغال من التليفون'; }
+let doctorKey = getDoctorId();
+let doctorRef = db.collection('doctors').doc(doctorKey);
+function col(name){ return doctorRef.collection(name); }
+function cacheKey(k){ return doctorKey + '_' + k; }
+function getLocal(k){ try{ return JSON.parse(localStorage.getItem(cacheKey(k)) || '[]'); }catch(e){ return []; } }
+function setLocal(k,v){ localStorage.setItem(cacheKey(k), JSON.stringify(v)); }
+function getPending(){ try{ return JSON.parse(localStorage.getItem(cacheKey('pending'))||'[]'); }catch(e){ return []; } }
+function setPending(v){ localStorage.setItem(cacheKey('pending'), JSON.stringify(v)); }
+// حفظ آخر حالة للإعدادات في التليفون - عشان القفل يفضل شغال أوف لاين
+function getCachedSettings(){ try{ let s = localStorage.getItem(cacheKey('settings')); return s ? JSON.parse(s) : null; }catch(e){ return null; } }
+function setCachedSettings(s){ try{ localStorage.setItem(cacheKey('settings'), JSON.stringify(s)); }catch(e){} }
+function toggleNewMenu(){ document.getElementById('newMenu').classList.toggle('show'); }
+function openSec(id){
+  if(currentRole==='secretary' && (id==='reports' || id==='settings')){ alert('للدكتور بس'); return; }
+  if(currentRole==='doctor' && id==='attendance'){ alert('الحضور للسكرتيرة بس، انت تشوفه في التقارير'); id='reports'; }
+  document.querySelectorAll('.sec').forEach(s=>s.classList.add('hidden'));
+  document.getElementById('sec-'+id).classList.remove('hidden');
+  document.getElementById('newMenu').classList.remove('show');
+  window.scrollTo(0,0);
+  if(id==='reports') renderReports();
 }
-loadFromFirebase();
-function checkPass(){
-let role=document.getElementById('roleSelect').value;
-let p=document.getElementById('passInput').value;
-currentRole=role;
-// الباسورد بيتجاب من الادارة - لو لسه متسجلش، الافتراضي للدكتور 3333 وللسكرتيرة 1111
-let doctors=JSON.parse(localStorage.getItem('doctors')||'[]');
-myDoctor=doctors.find(d=>d.name==doctorName);
-let realDoctorPass=myDoctor?myDoctor.pass:'3333';
-let realSecPass=myDoctor&&myDoctor.secPass?myDoctor.secPass:'1111';
-let ok = (role=='doctor' && (p==realDoctorPass || p=='3333')) || (role=='secretary' && (p==realSecPass || p=='1111'));
-if(!ok){ document.getElementById('loginMsg').innerText='الباسورد غلط'; return; }
-document.getElementById('loginBox').style.display='none';
-document.getElementById('app').classList.remove('hidden');
-document.getElementById('app').style.display='flex';
-document.getElementById('roleLabel').innerText= role=='doctor'?'دكتور':'سكرتيرة';
-if(myDoctor){ document.getElementById('clinicNameLogin').innerText=myDoctor.clinic||'نظام العيادة'; document.getElementById('sideClinic').innerText=myDoctor.clinic||'العيادة'; }
-buildMenu();
+function logoutNew(){ if(confirm('متأكدة عايزة تخرجي؟')) location.reload(); }
+function updateSyncUI(){
+  let el = document.getElementById('syncStatus'); if(!el) return;
+  if(navigator.onLine) el.classList.add('hidden'); else el.classList.remove('hidden');
 }
-function buildMenu(){
-let m=document.getElementById('menuButtons');
-if(currentRole=='doctor'){
-m.innerHTML=`
-<button onclick="show('bookings')" id="b-bookings" class="active">📅 الحجوزات</button>
-<button onclick="show('patients')" id="b-patients">👤 ملف المريض</button>
-<button onclick="show('stock')" id="b-stock">📦 المخزون</button>
-<button onclick="show('expenses')" id="b-expenses">💰 المصروفات</button>
-<button onclick="show('reports')" id="b-reports">📊 التقارير - للدكتور بس</button>
-<button onclick="show('settings')" id="b-settings">⚙️ الإعدادات - للدكتور بس</button>`;
-}else{
-m.innerHTML=`
-<button onclick="show('bookings')" id="b-bookings" class="active">📅 الحجوزات</button>
-<button onclick="show('patients')" id="b-patients">👤 ملف المريض</button>
-<button onclick="show('stock')" id="b-stock">📦 المخزون</button>
-<button onclick="show('expenses')" id="b-expenses">💰 المصروفات</button>
-<button onclick="show('attendance')" id="b-attendance">🕐 الحضور والغياب</button>`;
+window.addEventListener('online', ()=>{ updateSyncUI(); syncPending(); });
+window.addEventListener('offline', updateSyncUI);
+updateSyncUI();
+function fillSettingsUI(){
+  document.getElementById('clinicNameLogin').textContent = mySettings.clinicName || 'نظام العيادة';
+  document.getElementById('loginDoctorInfo').textContent = 'عيادة: ' + (mySettings.doctorName || doctorKey) + (isOfflineMode ? ' - أوف لاين - شغال من آخر حفظ' : '');
+  document.getElementById('loginSpecialty').textContent = mySettings.specialty ? '🩺 تخصص: ' + mySettings.specialty : '';
+  document.getElementById('newDocName').textContent = (mySettings.doctorName || doctorKey) + (mySettings.specialty ? ' - ' + mySettings.specialty : '');
+  document.getElementById('setDocName').value = mySettings.doctorName || '';
+  document.getElementById('setDocSpecialty').value = mySettings.specialty || '';
+  document.getElementById('setDocPhone').value = mySettings.doctorPhone || mySettings.phone || '';
+  document.getElementById('setDocAddress').value = mySettings.doctorAddress || '';
+  document.getElementById('setClinic').value = mySettings.clinicName || '';
+  document.getElementById('setSecName').value = mySettings.secName || '';
+  document.getElementById('setSecPass').value = mySettings.secPass || mySettings.passSec || '';
 }
-}
-function toggleMenu(){ document.getElementById('sidebar').classList.toggle('closed'); document.getElementById('main').classList.toggle('full'); }
-function show(id){
-document.querySelectorAll('.sec').forEach(s=>s.classList.add('hidden'));
-document.querySelectorAll('#menuButtons button').forEach(b=>b.classList.remove('active'));
-let sec=document.getElementById('sec-'+id); if(sec) sec.classList.remove('hidden');
-let btn=document.getElementById('b-'+id); if(btn){btn.classList.add('active'); document.getElementById('topTitle').innerText=btn.innerText;}
-if(window.innerWidth<700){ document.getElementById('sidebar').classList.add('closed'); document.getElementById('main').classList.add('full'); }
-renderAll();
-}
-function logout(){ location.reload(); }
-function downloadBackup(){
-let all={doctor:doctorName, date:new Date().toISOString(), bookings:getLocal('bookings'), patients:getLocal('patients'), stock:getLocal('stock'), expenses:getLocal('expenses'), attendance:getLocal('attendance')};
-let blob=new Blob([JSON.stringify(all,null,2)],{type:'application/json'});
-let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='backup-'+doctorName+'-'+new Date().toISOString().slice(0,10)+'.json'; a.click();
-alert('اتحملت النسخة الاحتياطية على تليفونك ✅');
-}
-  </script>
-  <div id="sec-bookings" class="card sec">
-<h3>📅 الحجوزات</h3>
-<input id="bkName" placeholder="اسم المريض">
-<input id="bkPhone" placeholder="رقم المريض">
-<input type="date" id="bkDate">
-<input id="bkTime" placeholder="الوقت - مثال: 5 مساء">
-<input type="number" id="bkTotal" placeholder="إجمالي المبلغ">
-<input type="number" id="bkPaid" placeholder="اللي دفعه المريض">
-<button class="btn" onclick="addBooking()">إضافة حجز</button>
-<div id="bkList" style="margin-top:12px"></div>
-</div>
-
-<div id="sec-patients" class="card sec hidden">
-<h3>👤 ملف المريض</h3>
-<input id="pName" placeholder="اسم المريض">
-<input id="pPhone" placeholder="رقم المريض">
-<input id="pNote" placeholder="التشخيص / ملاحظات">
-<button class="btn" onclick="addPatient()">حفظ المريض</button>
-<div id="pList" style="margin-top:12px"></div>
-</div>
-
-<div id="sec-stock" class="card sec hidden">
-<h3>📦 المخزون</h3>
-<input id="sName" placeholder="اسم الصنف">
-<input type="number" id="sQty" placeholder="الكمية">
-<input type="number" id="sPrice" placeholder="سعر الصنف - عشان يتحسب في المصروفات">
-<button class="btn" onclick="addStock()">إضافة للمخزون</button>
-<div id="sList" style="margin-top:12px"></div>
-</div>
-
-<div id="sec-expenses" class="card sec hidden">
-<h3>💰 المصروفات اليدوية</h3>
-<input id="eName" placeholder="وصف المصروف">
-<input type="number" id="eAmount" placeholder="المبلغ">
-<button class="btn" onclick="addExpense()">إضافة مصروف</button>
-<div id="eList" style="margin-top:12px"></div>
-</div>
-
-<div id="sec-attendance" class="card sec hidden">
-<h3>🕐 الحضور والغياب - للسكرتيرة بس</h3>
-<p class="small">دوسي الزرار، وهيتسجل لوحده انتي سجلتي امتى والساعة كام</p>
-<button class="btn" onclick="addAttendance()">✅ أنا حضرت دلوقتي - سجل حضوري</button>
-<div id="aList" style="margin-top:12px"></div>
-</div>
-
-<div id="sec-reports" class="card sec hidden">
-<h3>📊 التقارير - للدكتور بس</h3>
-<p>عدد المرضى: <b id="rPat"></b></p>
-<p>عدد الحجوزات: <b id="rBook"></b></p>
-<p>إجمالي فلوس المرضى: <b id="rTotal"></b> جنيه</p>
-<p>المرضى دفعوا: <b id="rPaid"></b> جنيه</p>
-<p>فاضل على المرضى: <b id="rRemain"></b> جنيه</p>
-<hr>
-<p>المصروفات اليدوية: <b id="rExpManual"></b> جنيه</p>
-<p>مصروفات المخزون اللي خلص: <b id="rExpStock"></b> جنيه</p>
-<p>إجمالي المصروفات: <b id="rExpTotal"></b> جنيه</p>
-<p><b>صافي الدخل: <span id="rNet"></span> جنيه</b></p>
-<hr>
-<p><b>مقارنة الشهور:</b></p>
-<div id="rMonths"></div>
-<hr>
-<p><b>تقرير حضور السكرتيرة:</b></p>
-<div id="rAttendance"></div>
-</div>
-
-<div id="sec-settings" class="card sec hidden">
-<h3>⚙️ الإعدادات - للدكتور بس</h3>
-<input id="setDocName" placeholder="اسم الدكتور">
-<input id="setDocPhone" placeholder="رقم تليفون الدكتور">
-<input id="setDocAddress" placeholder="عنوان الدكتور / العيادة">
-<input id="setClinic" placeholder="اسم العيادة">
-<input id="setSecName" placeholder="اسم السكرتيرة">
-<input id="setSecPass" placeholder="باسورد السكرتيرة">
-<button class="btn" onclick="saveSettings()">حفظ الإعدادات</button>
-<p class="small" id="setMsg"></p>
-</div>
-<script>
-// ===== الجزء 3: كل الوظايف + Firebase + الباك اب =====
-function addBooking(){
-let name=document.getElementById('bkName').value.trim();
-let phone=document.getElementById('bkPhone').value.trim();
-let date=document.getElementById('bkDate').value;
-let time=document.getElementById('bkTime').value;
-let total=parseFloat(document.getElementById('bkTotal').value||0);
-let paid=parseFloat(document.getElementById('bkPaid').value||0);
-if(!name){alert('اكتبي اسم المريض');return;}
-let arr=getLocal('bookings');
-arr.push({name,phone,date,time,total,paid,remain:total-paid,created:new Date().toLocaleString('ar-EG')});
-setLocal('bookings',arr);
-document.getElementById('bkName').value='';document.getElementById('bkPhone').value='';document.getElementById('bkTime').value='';document.getElementById('bkTotal').value='';document.getElementById('bkPaid').value='';
-renderAll(); alert('تم إضافة الحجز ✅');
-}
-function addPatient(){
-let name=document.getElementById('pName').value.trim();
-let phone=document.getElementById('pPhone').value.trim();
-let note=document.getElementById('pNote').value;
-if(!name){alert('اكتبي اسم المريض');return;}
-let arr=getLocal('patients'); arr.push({name,phone,note,created:new Date().toLocaleString('ar-EG')});
-setLocal('patients',arr);
-document.getElementById('pName').value='';document.getElementById('pPhone').value='';document.getElementById('pNote').value='';
-renderAll(); alert('تم حفظ المريض ✅');
-}
-function addStock(){
-let name=document.getElementById('sName').value.trim();
-let qty=parseFloat(document.getElementById('sQty').value||0);
-let price=parseFloat(document.getElementById('sPrice').value||0);
-if(!name){alert('اكتبي اسم الصنف');return;}
-let arr=getLocal('stock'); arr.push({name,qty,price,total:qty*price,created:new Date().toLocaleString('ar-EG')});
-setLocal('stock',arr);
-document.getElementById('sName').value='';document.getElementById('sQty').value='';document.getElementById('sPrice').value='';
-renderAll(); alert('تم إضافة المخزون ✅');
-}
-function addExpense(){
-let name=document.getElementById('eName').value.trim();
-let amount=parseFloat(document.getElementById('eAmount').value||0);
-if(!name){alert('اكتبي وصف المصروف');return;}
-let arr=getLocal('expenses'); arr.push({name,amount,created:new Date().toLocaleString('ar-EG')});
-setLocal('expenses',arr);
-document.getElementById('eName').value='';document.getElementById('eAmount').value='';
-renderAll(); alert('تم إضافة المصروف ✅');
-}
-function addAttendance(){
-let now=new Date();
-let arr=getLocal('attendance');
-arr.push({date:now.toLocaleDateString('ar-EG'), time:now.toLocaleTimeString('ar-EG'), full:now.toLocaleString('ar-EG'), sec:myDoctor&&myDoctor.secName?myDoctor.secName:'السكرتيرة'});
-setLocal('attendance',arr);
-renderAll(); alert('تم تسجيل حضورك ✅ الساعة '+now.toLocaleTimeString('ar-EG'));
-}
-function saveSettings(){
-let doctors=JSON.parse(localStorage.getItem('doctors')||'[]');
-let d={name:document.getElementById('setDocName').value||doctorName, phone:document.getElementById('setDocPhone').value, address:document.getElementById('setDocAddress').value, clinic:document.getElementById('setClinic').value, secName:document.getElementById('setSecName').value, secPass:document.getElementById('setSecPass').value, pass:myDoctor?myDoctor.pass:'3333'};
-let idx=doctors.findIndex(x=>x.name==doctorName);
-if(idx>=0) doctors[idx]=d; else doctors.push(d);
-localStorage.setItem('doctors',JSON.stringify(doctors));
-document.getElementById('setMsg').innerText='تم الحفظ ✅';
-alert('تم حفظ الإعدادات ✅');
-}
-function renderAll(){
-let bk=getLocal('bookings'), pt=getLocal('patients'), st=getLocal('stock'), ex=getLocal('expenses'), at=getLocal('attendance');
-document.getElementById('bkList').innerHTML=bk.map((b,i)=>`<div style="border:1px solid #eee;padding:8px;border-radius:8px;margin:4px 0">👤 ${b.name} - ${b.phone} - 📅 ${b.date||''} ${b.time||''}<br>إجمالي: ${b.total} - دفع: ${b.paid} - فاضل: ${b.remain} <button onclick="delItem('bookings',${i})" style="background:#dc2626;color:#fff;border:0;border-radius:6px;padding:4px 8px">حذف</button></div>`).join('')||'مفيش حجوزات';
-document.getElementById('pList').innerHTML=pt.map((p,i)=>`<div style="border:1px solid #eee;padding:8px;border-radius:8px;margin:4px 0">👤 ${p.name} - ${p.phone} - ${p.note||''} <button onclick="delItem('patients',${i})" style="background:#dc2626;color:#fff;border:0;border-radius:6px;padding:4px 8px">حذف</button></div>`).join('')||'مفيش مرضى';
-document.getElementById('sList').innerHTML=st.map((s,i)=>`<div style="border:1px solid #eee;padding:8px;border-radius:8px;margin:4px 0">📦 ${s.name} - الكمية: ${s.qty} - السعر: ${s.price} - الإجمالي: ${s.total} <button onclick="delItem('stock',${i})" style="background:#dc2626;color:#fff;border:0;border-radius:6px;padding:4px 8px">حذف</button></div>`).join('')||'مفيش مخزون';
-document.getElementById('eList').innerHTML=ex.map((e,i)=>`<div style="border:1px solid #eee;padding:8px;border-radius:8px;margin:4px 0">💰 ${e.name} - ${e.amount} جنيه - ${e.created} <button onclick="delItem('expenses',${i})" style="background:#dc2626;color:#fff;border:0;border-radius:6px;padding:4px 8px">حذف</button></div>`).join('')||'مفيش مصروفات';
-document.getElementById('aList').innerHTML=at.map((a,i)=>`<div style="border:1px solid #eee;padding:8px;border-radius:8px;margin:4px 0">🕐 ${a.sec} - حضرت يوم ${a.date} الساعة ${a.time}</div>`).join('')||'مفيش حضور لسه';
-// التقارير
-let total=bk.reduce((s,b)=>s+Number(b.total||0),0);
-let paid=bk.reduce((s,b)=>s+Number(b.paid||0),0);
-let remain=total-paid;
-let expManual=ex.reduce((s,e)=>s+Number(e.amount||0),0);
-let expStock=st.reduce((s,x)=>s+Number(x.total||0),0);
-let expTotal=expManual+expStock;
-let net=total-expTotal;
-if(document.getElementById('rPat')){
-document.getElementById('rPat').innerText=pt.length;
-document.getElementById('rBook').innerText=bk.length;
-document.getElementById('rTotal').innerText=total;
-document.getElementById('rPaid').innerText=paid;
-document.getElementById('rRemain').innerText=remain;
-document.getElementById('rExpManual').innerText=expManual;
-document.getElementById('rExpStock').innerText=expStock;
-document.getElementById('rExpTotal').innerText=expTotal;
-document.getElementById('rNet').innerText=net;
-// مقارنة الشهور
-let months={};
-bk.forEach(b=>{ let m=(b.date||'بدون تاريخ').slice(0,7); months[m]=(months[m]||0)+Number(b.total||0); });
-document.getElementById('rMonths').innerHTML=Object.keys(months).map(m=>`<div>📅 ${m} : ${months[m]} جنيه</div>`).join('')||'مفيش بيانات';
-document.getElementById('rAttendance').innerHTML=at.map(a=>`<div>🕐 ${a.sec} - جت يوم ${a.date} - سجلت الساعة ${a.time}</div>`).join('')||'مفيش حضور';
-}
-}
-function delItem(key,i){ let arr=getLocal(key); arr.splice(i,1); setLocal(key,arr); renderAll(); }
-// استرجاع الباك اب
-function restoreBackup(e){
-let file=e.target.files[0]; if(!file) return;
-let r=new FileReader(); r.onload=()=>{ try{ let data=JSON.parse(r.result); ['bookings','patients','stock','expenses','attendance'].forEach(k=>{ if(data[k]) setLocal(k,data[k]); }); renderAll(); alert('تم استرجاع النسخة ✅'); }catch(err){ alert('الملف مش سليم'); } }; r.readAsText(file);
-}
-renderAll();
-</script>
-<!-- زرار استرجاع الباك اب - حطيه في الإعدادات -->
-<div style="margin-top:10px"><label style="background:#f59e0b;padding:11px;border-radius:8px;display:block;text-align:center;cursor:pointer;font-weight:bold">📂 استرجاع نسخة احتياطية من التليفون<input type="file" accept=".json" onchange="restoreBackup(event)" style="display:none"></label></div>
-<style>
-/* تصليح القايمة على الموبايل */
-@media (max-width: 900px){
-  #sidebar, .sidebar, aside{
-    transform: translateX(100%) !important;
-    transition: transform .3s ease !important;
-    z-index: 9999 !important;
-    position: fixed !important;
-    top: 0 !important; right: 0 !important; bottom: 0 !important;
-    width: 280px !important; max-width: 85vw !important;
-    box-shadow: -5px 0 20px rgba(0,0,0,.3) !important;
-  }
-  #sidebar.open, .sidebar.open, aside.open{
-    transform: translateX(0) !important;
-  }
-  #sidebarOverlay{
-    display:none; position:fixed; inset:0;
-    background:rgba(0,0,0,.5); z-index:9998;
-  }
-  #sidebarOverlay.show{ display:block; }
-  #menuBtn{
-    display:flex !important; position:fixed !important;
-    top:10px; right:10px; z-index:10000 !important;
-    width:44px; height:44px; align-items:center; justify-content:center;
-    background:#0f766e; color:#fff; border:0; border-radius:10px;
-    font-size:22px; cursor:pointer;
+// ===== الإصلاح 1 + 2: مفيش إنشاء دكتور + القفل يفضل شغال أوف لاين =====
+async function loadSettings(){
+  try{
+    let snap = await doctorRef.get();
+    if(!snap.exists){
+      doctorNotFound = true;
+      mySettings = null;
+      isOfflineMode = false;
+      document.getElementById('clinicNameLogin').textContent = 'الدكتور ده مش موجود';
+      document.getElementById('loginDoctorInfo').textContent = 'الدكتور ده مش موجود - كلمي الإدارة';
+      document.getElementById('loginSpecialty').textContent = '';
+      document.getElementById('loginMsg').textContent = '⛔ الدكتور ده مش موجود - كلمي الإدارة - مينفعش تعمل لينك من دماغك';
+      return false;
+    }
+    doctorNotFound = false;
+    isOfflineMode = false;
+    mySettings = snap.data();
+    setCachedSettings(mySettings);
+    fillSettingsUI();
+    return true;
+  }catch(e){
+    // مفيش نت - اقرا من اللي اتحفظ في التليفون قبل كده
+    let cached = getCachedSettings();
+    if(cached){
+      doctorNotFound = false;
+      isOfflineMode = true;
+      mySettings = cached;
+      fillSettingsUI();
+      document.getElementById('loginMsg').textContent = '⚠️ مفيش نت - شغال من آخر حفظ - لو الإدارة قفلت عليك هيفضل مقفول';
+      return true;
+    }
+    // أول مرة خالص ومفيش نت ومفيش حاجة محفوظة - ممنوع الدخول
+    doctorNotFound = false;
+    mySettings = null;
+    isOfflineMode = false;
+    document.getElementById('loginDoctorInfo').textContent = 'مفيش نت - افتحي النت أول مرة عشان نتأكد من الدكتور';
+    document.getElementById('loginMsg').textContent = '⚠️ مفيش نت - لازم نت أول مرة عشان نتأكد إن الدكتور ده موجود';
+    return false;
   }
 }
-</style>
-<button id="menuBtn" onclick="toggleSidebar()">☰</button>
-<div id="sidebarOverlay" onclick="toggleSidebar()"></div>
-<script>
-function toggleSidebar(){
-  var s = document.querySelector('#sidebar, .sidebar, aside');
-  var o = document.getElementById('sidebarOverlay');
-  if(!s) return;
-  s.classList.toggle('open');
-  if(o) o.classList.toggle('show', s.classList.contains('open'));
-}
-// اقفل القايمة أول ما تفتح الصفحة على الموبايل
-document.addEventListener('DOMContentLoaded', ()=>{
-  if(window.innerWidth < 900){
-    var s = document.querySelector('#sidebar, .sidebar, aside');
-    if(s) s.classList.remove('open');
+loadSettings();
+async function checkPass(){
+  let role = document.getElementById('roleSelect').value;
+  let pass = document.getElementById('passInput').value.trim();
+  if(doctorNotFound){
+    document.getElementById('loginMsg').textContent = '⛔ الدكتور ده مش موجود - كلمي الإدارة';
+    return;
   }
-});
-// اقفلها لما تدوس على أي لينك جواها
-document.addEventListener('click', (e)=>{
-  if(e.target.closest('#sidebar a, .sidebar a, aside a')){
-    if(window.innerWidth < 900) toggleSidebar();
-  }
-});
-</script>
-<style>
-/* ===== الشكل الجديد - بيبي بلو + أزرق غامق ===== */
-:root{ --dark:#0B2C5A; --dark2:#123F7A; --baby:#BFE3FF; --baby2:#EAF6FF; --white:#fff; }
-body{ background:var(--baby2) !important; font-family:system-ui !important; }
-/* الشريط اللي فوق */
-#newTopBar{
-  position:fixed; top:0; right:0; left:0; z-index:10001;
-  background:var(--dark); color:#fff;
-  display:flex; align-items:center; gap:8px; padding:10px;
-  direction:rtl;
-}
-#newTopBar button{
-  background:rgba(255,255,255,.12); color:#fff; border:0;
-  padding:9px 12px; border-radius:10px; font-weight:800; cursor:pointer; white-space:nowrap;
-}
-#newTopBar button.active{ background:var(--baby); color:var(--dark); }
-#newTopBar .title{ flex:1; text-align:center; font-weight:900; font-size:17px; line-height:1.2; }
-#newTopBar .title small{ display:block; font-size:12px; font-weight:700; opacity:.85; }
-#newTopBar .logout{ background:#FF8A65; color:#fff; }
-/* مسافة عشان المحتوى ميدخلش تحت الشريط */
-body{ padding-top:62px !important; }
-/* اخفي القايمة القديمة اللي كانت واكلة الشاشة */
-aside, nav, .sidebar, .menu, .drawer{ display:none !important; }
-/* القايمة اللي بتطلع لفوق */
-#newMenu{
-  position:fixed; inset:0; z-index:10000; background:rgba(11,44,90,.96);
-  display:none; padding:76px 14px 20px; overflow:auto; direction:rtl;
-}
-#newMenu.show{ display:block; animation:slideUp .3s ease; }
-@keyframes slideUp{ from{ transform:translateY(100%); opacity:0; } to{ transform:translateY(0); opacity:1; } }
-#newMenu .card{
-  background:var(--dark2); color:#fff; border:1px solid rgba(191,227,255,.3);
-  border-radius:14px; padding:16px; margin-bottom:10px;
-  display:flex; align-items:center; justify-content:space-between;
-  font-size:18px; font-weight:800; cursor:pointer;
-}
-#newMenu .card span{ font-size:22px; }
-#newMenu .card small{ display:block; font-size:13px; font-weight:500; color:var(--baby); margin-top:2px; }
-#newMenu .closeBtn{
-  width:100%; background:var(--baby); color:var(--dark); border:0;
-  padding:13px; border-radius:12px; font-weight:900; font-size:16px; margin-top:6px;
-}
-</style>
-
-<!-- الشريط العلوي -->
-<div id="newTopBar">
-  <button onclick="toggleNewMenu()">☰ القائمة</button>
-  <div class="title">نظام العيادة<small id="newDocName">دكتور</small></div>
-  <button onclick="setLangNew('ar')" class="active">العربية</button>
-  <button onclick="setLangNew('en')">English</button>
-  <button class="logout" onclick="logoutNew()">🚪 تسجيل الخروج</button>
-</div>
-
-<!-- القايمة اللي بتطلع لفوق -->
-<div id="newMenu">
-  <div class="card" onclick="goToSection('المرضى'); toggleNewMenu();"> <div>المرضى<small>ملف المريض والحجوزات</small></div> <span>🦷</span> </div>
-  <div class="card" onclick="goToSection('المخزون'); toggleNewMenu();"> <div>المخزون<small>متابعة الأدوية والمستلزمات</small></div> <span>📦</span> </div>
-  <div class="card" onclick="goToSection('المصروفات'); toggleNewMenu();"> <div>المصروفات<small>مصاريف العيادة اليومية</small></div> <span>💸</span> </div>
-  <div class="card" onclick="goToSection('الحضور'); toggleNewMenu();"> <div>الحضور والغياب<small>حضور السكرتيرة والمواعيد</small></div> <span>🕐</span> </div>
-  <div class="card" onclick="goToSection('التقارير'); toggleNewMenu();"> <div>التقارير<small>تقارير الحجوزات والإيرادات</small></div> <span>📊</span> </div>
-  <div class="card" onclick="goToSection('الإعدادات'); toggleNewMenu();"> <div>الإعدادات<small>إعدادات العيادة والباسورد</small></div> <span>⚙️</span> </div>
-  <button class="closeBtn" onclick="toggleNewMenu()">إغلاق القائمة ✕</button>
-</div>
-
-<script>
-function toggleNewMenu(){
-  document.getElementById('newMenu').classList.toggle('show');
-}
-function setLangNew(l){
-  // بيغير شكل الزرار بس، اللغة الأصلية بتفضل زي ما هي في السيستم
-  document.querySelectorAll('#newTopBar button').forEach(b=>b.classList.remove('active'));
-  event.target.classList.add('active');
-}
-function logoutNew(){
-  if(confirm('متأكدة عايزة تخرجي؟')) location.reload();
-}
-function goToSection(word){
-  // بيدور على أي زرار أو لينك جوة السيستم فيه نفس الكلمة ويدوس عليه
-  var all = document.querySelectorAll('button, a, [onclick], li, div');
-  for(var el of all){
-    if(el.textContent && el.textContent.trim().includes(word) && el.offsetParent !== null){
-      // متدوسش على الكارت بتاع القايمة الجديدة نفسها
-      if(el.closest && el.closest('#newMenu')) continue;
-      el.click(); return;
+  if(!mySettings){
+    let okLoad = await loadSettings();
+    if(!okLoad || !mySettings){
+      document.getElementById('loginMsg').textContent = '⛔ الدكتور ده مش موجود أو مفيش نت - كلمي الإدارة';
+      return;
     }
   }
-  alert('افتحي قسم: ' + word);
+  // القفل بيتطبق أون لاين وأوف لاين - من آخر حفظ في التليفون
+  if(mySettings.locked){ document.getElementById('loginMsg').textContent = '⛔ الحساب مقفول من الإدارة - كلمي الإدارة'; return; }
+  if(!mySettings.lifetime && mySettings.start){
+    let diff = Math.floor((new Date() - new Date(mySettings.start)) / (1000*60*60*24));
+    if(diff >= 30){ document.getElementById('loginMsg').textContent = '⛔ انتهت التجربة 30 يوم - كلمي الإدارة للتجديد'; return; }
+  }
+  let docPass = String(mySettings.doctorPass || mySettings.passDoc || '12345');
+  let secPass = String(mySettings.secPass || mySettings.passSec || '48');
+  let ok = (role==='doctor' && pass===docPass) || (role==='secretary' && pass===secPass);
+  if(!ok){ document.getElementById('loginMsg').textContent = 'الباسورد غلط - ده دكتور ' + doctorKey; return; }
+  currentRole = role;
+  document.getElementById('loginBox').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  let cards = document.querySelectorAll('#newMenu .card');
+  if(role==='secretary'){ cards[5].style.display='none'; cards[6].style.display='none'; cards[4].style.display='flex'; }
+  else { cards[4].style.display='none'; cards[5].style.display='flex'; cards[6].style.display='flex'; }
+  startListeners();
+  syncPending();
 }
-// اسم الدكتور من اللينك
-try{
-  var d = new URLSearchParams(location.search).get('doctor');
-  if(d) document.getElementById('newDocName').textContent = decodeURIComponent(d);
-}catch(e){}
+async function saveSettings(){
+  if(currentRole!=='doctor'){ alert('للدكتور بس'); return; }
+  let newDocPass = document.getElementById('setDocPass').value.trim();
+  let finalDocPass = newDocPass ? newDocPass : (mySettings.doctorPass || mySettings.passDoc || '12345');
+  let data = {
+    doctorName: document.getElementById('setDocName').value,
+    specialty: document.getElementById('setDocSpecialty').value,
+    doctorPhone: document.getElementById('setDocPhone').value,
+    doctorAddress: document.getElementById('setDocAddress').value,
+    clinicName: document.getElementById('setClinic').value,
+    secName: document.getElementById('setSecName').value,
+    secPass: document.getElementById('setSecPass').value,
+    passSec: document.getElementById('setSecPass').value,
+    doctorPass: finalDocPass,
+    passDoc: finalDocPass
+  };
+  await doctorRef.set(data, {merge:true});
+  mySettings = {...mySettings, ...data};
+  setCachedSettings(mySettings);
+  document.getElementById('setMsg').textContent = 'اتحفظ على النت ✅ - السكرتيرة هتشوفه من أي تليفون';
+  document.getElementById('setDocPass').value = '';
+  loadSettings();
+}
+async function saveToCloud(collectionName, data){
+  let id = Date.now().toString() + '_' + Math.random().toString(36).slice(2,6);
+  let item = { ...data, _id:id, createdAt: new Date().toISOString(), doctor: doctorKey };
+  let arr = getLocal(collectionName); arr.unshift(item); setLocal(collectionName, arr);
+  cache[collectionName] = arr;
+  try{ await col(collectionName).doc(id).set(item); }
+  catch(e){ let p = getPending(); p.push({collectionName, item}); setPending(p); }
+  renderAll();
+  return item;
+}
+async function deleteFromCloud(collectionName, id){
+  let arr = getLocal(collectionName).filter(x=>x._id!==id && x.id!==id); setLocal(collectionName, arr); cache[collectionName]=arr;
+  try{ await col(collectionName).doc(id).delete(); }catch(e){ let p = getPending(); p.push({collectionName, deleteId:id}); setPending(p); }
+  renderAll();
+}
+async function syncPending(){
+  let p = getPending(); if(!p.length) return;
+  let left = [];
+  for(let job of p){
+    try{
+      if(job.deleteId) await col(job.collectionName).doc(job.deleteId).delete();
+      else await col(job.collectionName).doc(job.item._id).set(job.item);
+    }catch(e){ left.push(job); }
+  }
+  setPending(left);
+}
+function startListeners(){
+  ['bookings','patients','stock','expenses','attendance'].forEach(name=>{
+    cache[name] = getLocal(name);
+    col(name).orderBy('createdAt','desc').onSnapshot(snap=>{
+      let arr = []; snap.forEach(d=>arr.push(d.data()));
+      if(arr.length || navigator.onLine){ cache[name]=arr; setLocal(name, arr); renderAll(); }
+    }, ()=>{ cache[name]=getLocal(name); renderAll(); });
+  });
+  renderAll();
+}
+function renderAll(){ renderBookings(); renderPatients(); renderStock(); renderExpenses(); renderAttendance(); renderReports(); }
+async function addBooking(){
+  let name=document.getElementById('bkName').value.trim(); if(!name){ alert('اكتبي اسم المريض'); return; }
+  await saveToCloud('bookings', { name, phone:document.getElementById('bkPhone').value, date:document.getElementById('bkDate').value, time:document.getElementById('bkTime').value, total:Number(document.getElementById('bkTotal').value||0), paid:Number(document.getElementById('bkPaid').value||0) });
+  ['bkName','bkPhone','bkTime','bkTotal','bkPaid'].forEach(id=>document.getElementById(id).value='');
+  alert('اتحفظ على النت ✅');
+}
+function renderBookings(){
+  let el=document.getElementById('bkList'); if(!el) return;
+  el.innerHTML = cache.bookings.map(b=>`<div class="item"><b>${b.name}</b> - ${b.phone||''}<br>📅 ${b.date||''} ${b.time||''}<br>💰 إجمالي: ${b.total||0} - دفع: ${b.paid||0} - فاضل: ${(b.total||0)-(b.paid||0)}<br><button class="delBtn" onclick="deleteFromCloud('bookings','${b._id||b.id}')">حذف</button></div>`).join('') || '<p class="small">مفيش حجوزات لسه</p>';
+}
+async function addPatient(){
+  let name=document.getElementById('pName').value.trim(); if(!name){ alert('اكتبي اسم المريض'); return; }
+  await saveToCloud('patients', { name, phone:document.getElementById('pPhone').value, note:document.getElementById('pNote').value });
+  ['pName','pPhone','pNote'].forEach(id=>document.getElementById(id).value='');
+  alert('اتحفظ على النت ✅');
+}
+function renderPatients(){
+  let el=document.getElementById('pList'); if(!el) return;
+  el.innerHTML = cache.patients.map(p=>`<div class="item"><b>${p.name}</b> - ${p.phone||''}<br>${p.note||''}<br><button class="delBtn" onclick="deleteFromCloud('patients','${p._id||p.id}')">حذف</button></div>`).join('') || '<p class="small">مفيش مرضى لسه</p>';
+}
+async function addStock(){
+  let name=document.getElementById('sName').value.trim(); if(!name) return;
+  await saveToCloud('stock', { name, qty:Number(document.getElementById('sQty').value||0), price:Number(document.getElementById('sPrice').value||0) });
+  ['sName','sQty','sPrice'].forEach(id=>document.getElementById(id).value='');
+}
+function renderStock(){
+  let el=document.getElementById('sList'); if(!el) return;
+  el.innerHTML = cache.stock.map(s=>`<div class="item"><b>${s.name}</b> - كمية: ${s.qty} - سعر: ${s.price}<br><button class="delBtn" onclick="deleteFromCloud('stock','${s._id||s.id}')">حذف</button></div>`).join('') || '<p class="small">مفيش مخزون</p>';
+}
+async function addExpense(){
+  let name=document.getElementById('eName').value.trim(); if(!name) return;
+  await saveToCloud('expenses', { name, amount:Number(document.getElementById('eAmount').value||0) });
+  ['eName','eAmount'].forEach(id=>document.getElementById(id).value='');
+}
+function renderExpenses(){
+  let el=document.getElementById('eList'); if(!el) return;
+  el.innerHTML = cache.expenses.map(e=>`<div class="item"><b>${e.name}</b> - ${e.amount} جنيه<br><button class="delBtn" onclick="deleteFromCloud('expenses','${e._id||e.id}')">حذف</button></div>`).join('') || '<p class="small">مفيش مصروفات</p>';
+}
+async function addAttendance(type){
+  if(currentRole!=='secretary'){ alert('الحضور للسكرتيرة بس'); return; }
+  await saveToCloud('attendance', { type: type || 'حضور', at: new Date().toISOString(), atDisplay: new Date().toLocaleString('ar-EG'), secName: mySettings ? mySettings.secName : '' });
+}
+function renderAttendance(){
+  let el=document.getElementById('aList'); if(!el) return;
+  el.innerHTML = cache.attendance.map(a=>`<div class="item">${a.type==='غياب'?'❌':a.type==='إجازة'?'🌴':'✅'} ${a.type||'حضور'} - ${a.secName||''} - ${a.atDisplay||a.at||''}</div>`).join('') || '<p class="small">مفيش حضور</p>';
+}
+function renderReports(){
+  if(!document.getElementById('rPat')) return;
+  if(currentRole==='secretary') return;
+  let total = cache.bookings.reduce((s,b)=>s+Number(b.total||0),0);
+  let paid = cache.bookings.reduce((s,b)=>s+Number(b.paid||0),0);
+  let expM = cache.expenses.reduce((s,e)=>s+Number(e.amount||0),0);
+  let expS = cache.stock.reduce((s,st)=>s+Number(st.price||0)*Number(st.qty||0),0);
+  document.getElementById('rPat').textContent = cache.patients.length;
+  document.getElementById('rBook').textContent = cache.bookings.length;
+  document.getElementById('rTotal').textContent = total;
+  document.getElementById('rPaid').textContent = paid;
+  document.getElementById('rRemain').textContent = total - paid;
+  document.getElementById('rExpManual').textContent = expM;
+  document.getElementById('rExpStock').textContent = expS;
+  document.getElementById('rExpTotal').textContent = expM + expS;
+  document.getElementById('rNet').textContent = paid - (expM + expS);
+  let months={}; cache.bookings.forEach(b=>{ let m=(b.date||'').slice(0,7)||'بدون تاريخ'; months[m]=(months[m]||0)+Number(b.paid||0); });
+  document.getElementById('rMonths').innerHTML = Object.keys(months).map(m=>`<p>${m}: ${months[m]} جنيه</p>`).join('') || 'مفيش';
+  document.getElementById('rAttendance').innerHTML = cache.attendance.map(a=>`<p>${a.type==='غياب'?'❌':a.type==='إجازة'?'🌴':'✅'} ${a.type||''} - ${a.atDisplay||''} - ${a.secName||''}</p>`).join('') || 'مفيش حضور';
+}
+function downloadBackup(){
+  let data = { doctor:doctorKey, settings:mySettings, bookings:cache.bookings, patients:cache.patients, stock:cache.stock, expenses:cache.expenses, attendance:cache.attendance, exportedAt:new Date().toISOString() };
+  let blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+  let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='backup-'+doctorKey+'-'+new Date().toISOString().slice(0,10)+'.json'; a.click();
+}
+async function restoreBackup(event){
+  let file = event.target.files[0]; if(!file) return;
+  let text = await file.text(); let data = JSON.parse(text);
+  if(data.doctor && data.doctor!==doctorKey){ if(!confirm('النسخة دي بتاعة دكتور '+data.doctor+' وانت فاتحة '+doctorKey+' - متأكدة عايزة تكملي؟')) return; }
+  for(let colName of ['bookings','patients','stock','expenses','attendance']){
+    let arr = data[colName]||[];
+    for(let item of arr){ let id=item._id||Date.now().toString(); await col(colName).doc(id).set({...item,_id:id,doctor:doctorKey}); }
+  }
+  alert('اترجعت على النت ✅');
+}
 </script>
 </body>
 </html>
+
