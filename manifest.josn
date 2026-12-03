@@ -1,0 +1,11 @@
+{
+  "name": "نظام العيادة",
+  "short_name": "العيادة",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#EAF6FF",
+  "theme_color": "#0B2C5A",
+  "icons": [
+    { "src": "./icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
