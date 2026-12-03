@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>نظام العيادة</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0B2C5A">
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 <style>
@@ -42,7 +44,7 @@ input,select{width:100%;padding:11px;margin:5px 0;border:1px solid #cbd5e1;borde
 <input type="password" id="passInput" placeholder="الباسورد">
 <button class="btn" onclick="checkPass()">دخول</button>
 <p id="loginMsg" style="text-align:center;color:#dc2626;font-weight:700"></p>
-<p class="small" style="text-align:center">الدكتور: 12345 - السكرتيرة: 48 (لو الإدارة مغيرتهمش)</p>
+<p class="small" style="text-align:center">لو نسيتي الباسورد كلمي الإدارة</p>
 </div>
 <div id="app" class="hidden">
 <div id="newTopBar">
@@ -68,6 +70,7 @@ input,select{width:100%;padding:11px;margin:5px 0;border:1px solid #cbd5e1;borde
 <input id="bkPhone" placeholder="رقم المريض">
 <input type="date" id="bkDate">
 <input id="bkTime" placeholder="الوقت - مثال: 5 مساء">
+<input id="bkNote" placeholder="عملنا ايه في الزيارة دي؟ - مثال: حشو - خلع - تنظيف">
 <input type="number" id="bkTotal" placeholder="إجمالي المبلغ">
 <input type="number" id="bkPaid" placeholder="اللي دفعه المريض">
 <button class="btn" onclick="addBooking()">إضافة حجز</button>
@@ -80,7 +83,7 @@ input,select{width:100%;padding:11px;margin:5px 0;border:1px solid #cbd5e1;borde
 <input id="pNote" placeholder="التشخيص / ملاحظات">
 <button class="btn" onclick="addPatient()">حفظ المريض</button>
 <div id="pList" style="margin-top:12px"></div>
-</div>
+  </div>
   <div id="sec-stock" class="card sec hidden">
 <h3>📦 المخزون</h3>
 <input id="sName" placeholder="اسم الصنف">
@@ -130,14 +133,20 @@ input,select{width:100%;padding:11px;margin:5px 0;border:1px solid #cbd5e1;borde
 <input id="setDocAddress" placeholder="عنوان الدكتور / العيادة">
 <input id="setClinic" placeholder="اسم العيادة">
 <input id="setSecName" placeholder="اسم السكرتيرة">
-<input id="setDocPass" placeholder="باسورد الدكتور الجديد - سيبه فاضي لو مش هتغيره">
-<input id="setSecPass" placeholder="باسورد السكرتيرة">
+<input type="password" id="setDocPass" placeholder="باسورد الدكتور الجديد - سيبه فاضي لو مش هتغيره">
+<input type="password" id="setSecPass" placeholder="باسورد السكرتيرة">
 <button class="btn" onclick="saveSettings()">حفظ الإعدادات</button>
 <p class="small" id="setMsg"></p>
 <hr>
 <button class="btn" style="background:#f59e0b" onclick="downloadBackup()">⬇️ تحميل نسخة احتياطية</button>
 <label style="background:#0B2C5A;color:#fff;padding:11px;border-radius:8px;display:block;text-align:center;cursor:pointer;font-weight:bold;margin-top:8px">📂 استرجاع نسخة احتياطية من التليفون<input type="file" accept=".json" onchange="restoreBackup(event)" style="display:none"></label>
 </div>
+</div>
+</div>
+<div id="patientModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20000;padding:16px;overflow:auto">
+<div style="background:#fff;border-radius:16px;padding:16px;max-width:480px;margin:20px auto">
+<div id="patientModalContent"></div>
+<button class="btn" style="background:#666" onclick="document.getElementById('patientModal').style.display='none'">إغلاق ✕</button>
 </div>
 </div>
 <script>
@@ -150,6 +159,7 @@ const firebaseConfig = {
   appId: "1:237813486276:web:177f626fb811bdc15a6f91"
 };
 firebase.initializeApp(firebaseConfig);
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('./sw.js').catch(()=>{}); }
 const db = firebase.firestore();
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 let currentRole = 'doctor';
@@ -171,7 +181,6 @@ function getLocal(k){ try{ return JSON.parse(localStorage.getItem(cacheKey(k)) |
 function setLocal(k,v){ localStorage.setItem(cacheKey(k), JSON.stringify(v)); }
 function getPending(){ try{ return JSON.parse(localStorage.getItem(cacheKey('pending'))||'[]'); }catch(e){ return []; } }
 function setPending(v){ localStorage.setItem(cacheKey('pending'), JSON.stringify(v)); }
-// حفظ آخر حالة للإعدادات في التليفون - عشان القفل يفضل شغال أوف لاين
 function getCachedSettings(){ try{ let s = localStorage.getItem(cacheKey('settings')); return s ? JSON.parse(s) : null; }catch(e){ return null; } }
 function setCachedSettings(s){ try{ localStorage.setItem(cacheKey('settings'), JSON.stringify(s)); }catch(e){} }
 function toggleNewMenu(){ document.getElementById('newMenu').classList.toggle('show'); }
@@ -194,7 +203,7 @@ window.addEventListener('offline', updateSyncUI);
 updateSyncUI();
 function fillSettingsUI(){
   document.getElementById('clinicNameLogin').textContent = mySettings.clinicName || 'نظام العيادة';
-  document.getElementById('loginDoctorInfo').textContent = 'عيادة: ' + (mySettings.doctorName || doctorKey) + (isOfflineMode ? ' - أوف لاين - شغال من آخر حفظ' : '');
+  document.getElementById('loginDoctorInfo').textContent = 'عيادة: ' + (mySettings.doctorName || doctorKey) + (isOfflineMode ? ' - أوف لاين' : '');
   document.getElementById('loginSpecialty').textContent = mySettings.specialty ? '🩺 تخصص: ' + mySettings.specialty : '';
   document.getElementById('newDocName').textContent = (mySettings.doctorName || doctorKey) + (mySettings.specialty ? ' - ' + mySettings.specialty : '');
   document.getElementById('setDocName').value = mySettings.doctorName || '';
@@ -205,43 +214,29 @@ function fillSettingsUI(){
   document.getElementById('setSecName').value = mySettings.secName || '';
   document.getElementById('setSecPass').value = mySettings.secPass || mySettings.passSec || '';
 }
-// ===== الإصلاح 1 + 2: مفيش إنشاء دكتور + القفل يفضل شغال أوف لاين =====
 async function loadSettings(){
   try{
     let snap = await doctorRef.get();
     if(!snap.exists){
-      doctorNotFound = true;
-      mySettings = null;
-      isOfflineMode = false;
+      doctorNotFound = true; mySettings = null; isOfflineMode = false;
       document.getElementById('clinicNameLogin').textContent = 'الدكتور ده مش موجود';
       document.getElementById('loginDoctorInfo').textContent = 'الدكتور ده مش موجود - كلمي الإدارة';
       document.getElementById('loginSpecialty').textContent = '';
-      document.getElementById('loginMsg').textContent = '⛔ الدكتور ده مش موجود - كلمي الإدارة - مينفعش تعمل لينك من دماغك';
+      document.getElementById('loginMsg').textContent = '⛔ الدكتور ده مش موجود - كلمي الإدارة';
       return false;
     }
-    doctorNotFound = false;
-    isOfflineMode = false;
-    mySettings = snap.data();
-    setCachedSettings(mySettings);
-    fillSettingsUI();
-    return true;
+    doctorNotFound = false; isOfflineMode = false; mySettings = snap.data();
+    setCachedSettings(mySettings); fillSettingsUI(); return true;
   }catch(e){
-    // مفيش نت - اقرا من اللي اتحفظ في التليفون قبل كده
     let cached = getCachedSettings();
     if(cached){
-      doctorNotFound = false;
-      isOfflineMode = true;
-      mySettings = cached;
-      fillSettingsUI();
+      doctorNotFound = false; isOfflineMode = true; mySettings = cached; fillSettingsUI();
       document.getElementById('loginMsg').textContent = '⚠️ مفيش نت - شغال من آخر حفظ - لو الإدارة قفلت عليك هيفضل مقفول';
       return true;
     }
-    // أول مرة خالص ومفيش نت ومفيش حاجة محفوظة - ممنوع الدخول
-    doctorNotFound = false;
-    mySettings = null;
-    isOfflineMode = false;
+    doctorNotFound = false; mySettings = null; isOfflineMode = false;
     document.getElementById('loginDoctorInfo').textContent = 'مفيش نت - افتحي النت أول مرة عشان نتأكد من الدكتور';
-    document.getElementById('loginMsg').textContent = '⚠️ مفيش نت - لازم نت أول مرة عشان نتأكد إن الدكتور ده موجود';
+    document.getElementById('loginMsg').textContent = '⚠️ مفيش نت - لازم نت أول مرة';
     return false;
   }
 }
@@ -249,18 +244,11 @@ loadSettings();
 async function checkPass(){
   let role = document.getElementById('roleSelect').value;
   let pass = document.getElementById('passInput').value.trim();
-  if(doctorNotFound){
-    document.getElementById('loginMsg').textContent = '⛔ الدكتور ده مش موجود - كلمي الإدارة';
-    return;
-  }
+  if(doctorNotFound){ document.getElementById('loginMsg').textContent = '⛔ الدكتور ده مش موجود - كلمي الإدارة'; return; }
   if(!mySettings){
     let okLoad = await loadSettings();
-    if(!okLoad || !mySettings){
-      document.getElementById('loginMsg').textContent = '⛔ الدكتور ده مش موجود أو مفيش نت - كلمي الإدارة';
-      return;
-    }
+    if(!okLoad || !mySettings){ document.getElementById('loginMsg').textContent = '⛔ الدكتور ده مش موجود أو مفيش نت - كلمي الإدارة'; return; }
   }
-  // القفل بيتطبق أون لاين وأوف لاين - من آخر حفظ في التليفون
   if(mySettings.locked){ document.getElementById('loginMsg').textContent = '⛔ الحساب مقفول من الإدارة - كلمي الإدارة'; return; }
   if(!mySettings.lifetime && mySettings.start){
     let diff = Math.floor((new Date() - new Date(mySettings.start)) / (1000*60*60*24));
@@ -276,8 +264,7 @@ async function checkPass(){
   let cards = document.querySelectorAll('#newMenu .card');
   if(role==='secretary'){ cards[5].style.display='none'; cards[6].style.display='none'; cards[4].style.display='flex'; }
   else { cards[4].style.display='none'; cards[5].style.display='flex'; cards[6].style.display='flex'; }
-  startListeners();
-  syncPending();
+  startListeners(); syncPending();
 }
 async function saveSettings(){
   if(currentRole!=='doctor'){ alert('للدكتور بس'); return; }
@@ -298,7 +285,7 @@ async function saveSettings(){
   await doctorRef.set(data, {merge:true});
   mySettings = {...mySettings, ...data};
   setCachedSettings(mySettings);
-  document.getElementById('setMsg').textContent = 'اتحفظ على النت ✅ - السكرتيرة هتشوفه من أي تليفون';
+  document.getElementById('setMsg').textContent = 'اتحفظ على النت ✅';
   document.getElementById('setDocPass').value = '';
   loadSettings();
 }
@@ -341,13 +328,13 @@ function startListeners(){
 function renderAll(){ renderBookings(); renderPatients(); renderStock(); renderExpenses(); renderAttendance(); renderReports(); }
 async function addBooking(){
   let name=document.getElementById('bkName').value.trim(); if(!name){ alert('اكتبي اسم المريض'); return; }
-  await saveToCloud('bookings', { name, phone:document.getElementById('bkPhone').value, date:document.getElementById('bkDate').value, time:document.getElementById('bkTime').value, total:Number(document.getElementById('bkTotal').value||0), paid:Number(document.getElementById('bkPaid').value||0) });
-  ['bkName','bkPhone','bkTime','bkTotal','bkPaid'].forEach(id=>document.getElementById(id).value='');
-  alert('اتحفظ على النت ✅');
+  await saveToCloud('bookings', { name, phone:document.getElementById('bkPhone').value, date:document.getElementById('bkDate').value, time:document.getElementById('bkTime').value, note:document.getElementById('bkNote').value, total:Number(document.getElementById('bkTotal').value||0), paid:Number(document.getElementById('bkPaid').value||0) });
+  ['bkName','bkPhone','bkTime','bkNote','bkTotal','bkPaid'].forEach(id=>document.getElementById(id).value='');
+  alert('اتحفظ ✅ - لو مفيش نت هيترفع لوحده أول ما النت يرجع');
 }
 function renderBookings(){
   let el=document.getElementById('bkList'); if(!el) return;
-  el.innerHTML = cache.bookings.map(b=>`<div class="item"><b>${b.name}</b> - ${b.phone||''}<br>📅 ${b.date||''} ${b.time||''}<br>💰 إجمالي: ${b.total||0} - دفع: ${b.paid||0} - فاضل: ${(b.total||0)-(b.paid||0)}<br><button class="delBtn" onclick="deleteFromCloud('bookings','${b._id||b.id}')">حذف</button></div>`).join('') || '<p class="small">مفيش حجوزات لسه</p>';
+  el.innerHTML = cache.bookings.map(b=>`<div class="item"><b>${b.name}</b> - ${b.phone||''}<br>📅 ${b.date||''} ${b.time||''}<br>🦷 ${b.note||''}<br>💰 كلي: ${b.total||0} - دفع: ${b.paid||0} - متبقي: ${(b.total||0)-(b.paid||0)}<br><button class="btn" style="background:#0B2C5A" onclick="openPatientFile('${(b.name||'').replace(/'/g,"")}','${(b.phone||'').replace(/'/g,"")}')">📂 فتح ملف المريض</button><br><button class="delBtn" onclick="deleteFromCloud('bookings','${b._id||b.id}')">حذف</button></div>`).join('') || '<p class="small">مفيش حجوزات لسه</p>';
 }
 async function addPatient(){
   let name=document.getElementById('pName').value.trim(); if(!name){ alert('اكتبي اسم المريض'); return; }
@@ -357,7 +344,36 @@ async function addPatient(){
 }
 function renderPatients(){
   let el=document.getElementById('pList'); if(!el) return;
-  el.innerHTML = cache.patients.map(p=>`<div class="item"><b>${p.name}</b> - ${p.phone||''}<br>${p.note||''}<br><button class="delBtn" onclick="deleteFromCloud('patients','${p._id||p.id}')">حذف</button></div>`).join('') || '<p class="small">مفيش مرضى لسه</p>';
+  el.innerHTML = cache.patients.map(p=>{
+    let visits = cache.bookings.filter(b => p.phone && p.phone.trim() ? b.phone===p.phone : b.name===p.name);
+    let total = visits.reduce((s,b)=>s+Number(b.total||0),0);
+    let paid = visits.reduce((s,b)=>s+Number(b.paid||0),0);
+    return `<div class="item"><b>${p.name}</b> - ${p.phone||''}<br>${p.note||''}<br>📅 عدد الزيارات: ${visits.length} | 💰 كلي: ${total} - دفع: ${paid} - متبقي: ${total-paid}<br><button class="btn" style="background:#0B2C5A" onclick="openPatientFile('${(p.name||'').replace(/'/g,"")}','${(p.phone||'').replace(/'/g,"")}')">📂 فتح ملف المريض</button><br><button class="delBtn" onclick="deleteFromCloud('patients','${p._id||p.id}')">حذف</button></div>`
+  }).join('') || '<p class="small">مفيش مرضى لسه</p>';
+}
+function openPatientFile(name, phone){
+  let visits = cache.bookings.filter(b => phone && phone.trim() ? b.phone===phone : b.name===name);
+  visits = visits.slice().sort((a,b)=> (a.date||'').localeCompare(b.date||''));
+  let total = visits.reduce((s,b)=>s+Number(b.total||0),0);
+  let paid = visits.reduce((s,b)=>s+Number(b.paid||0),0);
+  let remain = total - paid;
+  let patient = cache.patients.find(p=>p.name===name) || {name:name, phone:phone, note:''};
+  let rows = visits.length ? visits.map((v,i)=>`<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:10px;margin:6px 0"><b>الزيارة ${i+1}</b><br>📅 التاريخ: ${v.date||'مش متسجل'} - ${v.time||''}<br>🦷 عملنا فيها ايه: <b>${v.note||'مش متسجل'}</b><br>💰 المبلغ الكلي: ${v.total||0} - الدفع: ${v.paid||0} - المتبقي: ${(v.total||0)-(v.paid||0)} جنيه<br><span style="color:#64748b;font-size:12px">رقم: ${v.phone||''}</span></div>`).join('') : '<p>مفيش زيارات لسه - ضيفي حجز من صفحة الحجوزات بنفس الاسم والرقم</p>';
+  document.getElementById('patientModalContent').innerHTML = `
+    <h3 style="text-align:center;color:#0B2C5A">📂 ملف المريض</h3>
+    <p><b>الاسم:</b> ${patient.name}</p>
+    <p><b>الرقم:</b> ${patient.phone||''}</p>
+    <p><b>التشخيص العام:</b> ${patient.note||''}</p>
+    <hr>
+    <p><b>📅 عدد الزيارات:</b> ${visits.length} زيارة</p>
+    <p><b>💰 المبلغ الكلي:</b> ${total} جنيه</p>
+    <p><b>✅ الدفع:</b> ${paid} جنيه</p>
+    <p><b>⚠️ المتبقي:</b> ${remain} جنيه</p>
+    <hr>
+    <h4>كل الزيارات:</h4>
+    ${rows}
+  `;
+  document.getElementById('patientModal').style.display='block';
 }
 async function addStock(){
   let name=document.getElementById('sName').value.trim(); if(!name) return;
@@ -406,7 +422,8 @@ function renderReports(){
   document.getElementById('rAttendance').innerHTML = cache.attendance.map(a=>`<p>${a.type==='غياب'?'❌':a.type==='إجازة'?'🌴':'✅'} ${a.type||''} - ${a.atDisplay||''} - ${a.secName||''}</p>`).join('') || 'مفيش حضور';
 }
 function downloadBackup(){
-  let data = { doctor:doctorKey, settings:mySettings, bookings:cache.bookings, patients:cache.patients, stock:cache.stock, expenses:cache.expenses, attendance:cache.attendance, exportedAt:new Date().toISOString() };
+  let safeSettings = {...mySettings, doctorPass:'', secPass:'', passDoc:'', passSec:''};
+  let data = { doctor:doctorKey, settings:safeSettings, bookings:cache.bookings, patients:cache.patients, stock:cache.stock, expenses:cache.expenses, attendance:cache.attendance, exportedAt:new Date().toISOString() };
   let blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
   let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='backup-'+doctorKey+'-'+new Date().toISOString().slice(0,10)+'.json'; a.click();
 }
@@ -422,5 +439,4 @@ async function restoreBackup(event){
 }
 </script>
 </body>
-</html>
-
+</html>  
