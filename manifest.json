@@ -6,6 +6,6 @@
   "background_color": "#EAF6FF",
   "theme_color": "#0B2C5A",
   "icons": [
-    { "src": "./icon.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "IMG-20240101.jpg", "sizes": "512x512", "type": "image/png" }
   ]
 }
