@@ -33,6 +33,9 @@ input,select{width:100%;padding:11px;margin:5px 0;border:1px solid #cbd5e1;borde
 .item{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:10px;margin:6px 0}
 .delBtn{background:#FEF2F2;color:#DC2626;border:1px solid #FECACA;padding:6px 10px;border-radius:8px;cursor:pointer;font-weight:800;margin-top:6px}
 .syncBar{background:#FFFBEB;color:#92400E;padding:8px;border-radius:8px;text-align:center;font-size:13px;font-weight:700;margin:12px}
+.waBtn{background:#25D366;color:#fff;border:0;padding:8px 12px;border-radius:8px;font-weight:800;cursor:pointer}
+.noWaBtn{background:#e5e7eb;border:0;padding:8px 10px;border-radius:8px;cursor:pointer;font-weight:700}
+.noWaBadge{background:#fee2e2;color:#b91c1c;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:800}
 </style>
 </head>
 <body>
@@ -83,8 +86,8 @@ input,select{width:100%;padding:11px;margin:5px 0;border:1px solid #cbd5e1;borde
 <input id="pNote" placeholder="التشخيص / ملاحظات">
 <button class="btn" onclick="addPatient()">حفظ المريض</button>
 <div id="pList" style="margin-top:12px"></div>
-  </div>
-  <div id="sec-stock" class="card sec hidden">
+</div>
+<div id="sec-stock" class="card sec hidden">
 <h3>📦 المخزون</h3>
 <input id="sName" placeholder="اسم الصنف">
 <input type="number" id="sQty" placeholder="الكمية">
@@ -266,7 +269,7 @@ async function checkPass(){
   else { cards[4].style.display='none'; cards[5].style.display='flex'; cards[6].style.display='flex'; }
   startListeners(); syncPending();
 }
-async function saveSettings(){
+  async function saveSettings(){
   if(currentRole!=='doctor'){ alert('للدكتور بس'); return; }
   let newDocPass = document.getElementById('setDocPass').value.trim();
   let finalDocPass = newDocPass ? newDocPass : (mySettings.doctorPass || mySettings.passDoc || '12345');
@@ -288,6 +291,38 @@ async function saveSettings(){
   document.getElementById('setMsg').textContent = 'اتحفظ على النت ✅';
   document.getElementById('setDocPass').value = '';
   loadSettings();
+}
+// تعديل: واتس + بدون واتس
+function normalizeWhats(phone){
+  let p=(phone||'').replace(/\D/g,'');
+  if(p.startsWith('0')) p='20'+p.slice(1);
+  if(p.length===10) p='20'+p;
+  return p;
+}
+function getNoWhatsMap(){ try{ return JSON.parse(localStorage.getItem(cacheKey('noWhats'))||'{}'); }catch(e){ return {}; } }
+function isNoWhats(phone){ return !!getNoWhatsMap()[phone||'']; }
+function toggleNoWhats(phone, name){
+  let m=getNoWhatsMap();
+  if(m[phone]) delete m[phone]; else m[phone]=true;
+  localStorage.setItem(cacheKey('noWhats'), JSON.stringify(m));
+  openPatientFile(name, phone);
+}
+function openWhatsApp(phone){
+  if(isNoWhats(phone)){ alert('الرقم ده متعلم إنه بدون واتس'); return; }
+  window.open('https://wa.me/'+normalizeWhats(phone),'_blank');
+}
+// تعديل: إضافة زيارة من جوه الملف
+function calcVisitRemain(){
+  let t=Number(document.getElementById('vTotal').value||0);
+  let p=Number(document.getElementById('vPaid').value||0);
+  document.getElementById('vRemain').value=Math.max(0,t-p);
+}
+async function addVisitFromFile(name, phone){
+  let note=document.getElementById('vNote').value.trim();
+  if(!note){ alert('اكتبي عملتوا ايه في الزيارة'); return; }
+  await saveToCloud('bookings', { name:name, phone:phone, date:document.getElementById('vDate').value, time:document.getElementById('vTime').value, note:note, total:Number(document.getElementById('vTotal').value||0), paid:Number(document.getElementById('vPaid').value||0) });
+  document.getElementById('patientModal').style.display='none';
+  alert('الزيارة اتضافت ✅ - عدد الزيارات زاد');
 }
 async function saveToCloud(collectionName, data){
   let id = Date.now().toString() + '_' + Math.random().toString(36).slice(2,6);
@@ -320,7 +355,13 @@ function startListeners(){
     cache[name] = getLocal(name);
     col(name).orderBy('createdAt','desc').onSnapshot(snap=>{
       let arr = []; snap.forEach(d=>arr.push(d.data()));
-      if(arr.length || navigator.onLine){ cache[name]=arr; setLocal(name, arr); renderAll(); }
+      // تعديل المهندس: ادمج مش تبدل - اللي من النت + اللي اوف لاين لسه مترفعش
+      let local = getLocal(name);
+      let ids = new Set(arr.map(x=>x._id));
+      let merged = [...arr, ...local.filter(x=>!ids.has(x._id))];
+      if(arr.length || !navigator.onLine){
+        cache[name]=merged; setLocal(name, merged); renderAll();
+      }
     }, ()=>{ cache[name]=getLocal(name); renderAll(); });
   });
   renderAll();
@@ -334,7 +375,7 @@ async function addBooking(){
 }
 function renderBookings(){
   let el=document.getElementById('bkList'); if(!el) return;
-  el.innerHTML = cache.bookings.map(b=>`<div class="item"><b>${b.name}</b> - ${b.phone||''}<br>📅 ${b.date||''} ${b.time||''}<br>🦷 ${b.note||''}<br>💰 كلي: ${b.total||0} - دفع: ${b.paid||0} - متبقي: ${(b.total||0)-(b.paid||0)}<br><button class="btn" style="background:#0B2C5A" onclick="openPatientFile('${(b.name||'').replace(/'/g,"")}','${(b.phone||'').replace(/'/g,"")}')">📂 فتح ملف المريض</button><br><button class="delBtn" onclick="deleteFromCloud('bookings','${b._id||b.id}')">حذف</button></div>`).join('') || '<p class="small">مفيش حجوزات لسه</p>';
+  el.innerHTML = cache.bookings.map(b=>`<div class="item"><b>${b.name}</b> - ${b.phone||''} ${isNoWhats(b.phone)?'<span class="noWaBadge">بدون واتس</span>':''}<br>📅 ${b.date||''} ${b.time||''}<br>🦷 ${b.note||''}<br>💰 كلي: ${b.total||0} - دفع: ${b.paid||0} - متبقي: ${(b.total||0)-(b.paid||0)}<br><button class="waBtn" onclick="openWhatsApp('${(b.phone||'').replace(/'/g,"")}')">💬 واتس</button> <button class="btn" style="background:#0B2C5A" onclick="openPatientFile('${(b.name||'').replace(/'/g,"")}','${(b.phone||'').replace(/'/g,"")}')">📂 فتح ملف المريض</button><br><button class="delBtn" onclick="deleteFromCloud('bookings','${b._id||b.id}')">حذف</button></div>`).join('') || '<p class="small">مفيش حجوزات لسه</p>';
 }
 async function addPatient(){
   let name=document.getElementById('pName').value.trim(); if(!name){ alert('اكتبي اسم المريض'); return; }
@@ -348,7 +389,7 @@ function renderPatients(){
     let visits = cache.bookings.filter(b => p.phone && p.phone.trim() ? b.phone===p.phone : b.name===p.name);
     let total = visits.reduce((s,b)=>s+Number(b.total||0),0);
     let paid = visits.reduce((s,b)=>s+Number(b.paid||0),0);
-    return `<div class="item"><b>${p.name}</b> - ${p.phone||''}<br>${p.note||''}<br>📅 عدد الزيارات: ${visits.length} | 💰 كلي: ${total} - دفع: ${paid} - متبقي: ${total-paid}<br><button class="btn" style="background:#0B2C5A" onclick="openPatientFile('${(p.name||'').replace(/'/g,"")}','${(p.phone||'').replace(/'/g,"")}')">📂 فتح ملف المريض</button><br><button class="delBtn" onclick="deleteFromCloud('patients','${p._id||p.id}')">حذف</button></div>`
+    return `<div class="item"><b>${p.name}</b> - ${p.phone||''} ${isNoWhats(p.phone)?'<span class="noWaBadge">بدون واتس</span>':''}<br>${p.note||''}<br>📅 عدد الزيارات: ${visits.length} | 💰 كلي: ${total} - دفع: ${paid} - متبقي: ${total-paid}<br><button class="btn" style="background:#0B2C5A" onclick="openPatientFile('${(p.name||'').replace(/'/g,"")}','${(p.phone||'').replace(/'/g,"")}')">📂 فتح ملف المريض</button><br><button class="delBtn" onclick="deleteFromCloud('patients','${p._id||p.id}')">حذف</button></div>`
   }).join('') || '<p class="small">مفيش مرضى لسه</p>';
 }
 function openPatientFile(name, phone){
@@ -359,16 +400,33 @@ function openPatientFile(name, phone){
   let remain = total - paid;
   let patient = cache.patients.find(p=>p.name===name) || {name:name, phone:phone, note:''};
   let rows = visits.length ? visits.map((v,i)=>`<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:10px;margin:6px 0"><b>الزيارة ${i+1}</b><br>📅 التاريخ: ${v.date||'مش متسجل'} - ${v.time||''}<br>🦷 عملنا فيها ايه: <b>${v.note||'مش متسجل'}</b><br>💰 المبلغ الكلي: ${v.total||0} - الدفع: ${v.paid||0} - المتبقي: ${(v.total||0)-(v.paid||0)} جنيه<br><span style="color:#64748b;font-size:12px">رقم: ${v.phone||''}</span></div>`).join('') : '<p>مفيش زيارات لسه - ضيفي حجز من صفحة الحجوزات بنفس الاسم والرقم</p>';
+  let safeName = (name||'').replace(/'/g,"");
+  let safePhone = (phone||'').replace(/'/g,"");
+  let noWa = isNoWhats(phone);
   document.getElementById('patientModalContent').innerHTML = `
     <h3 style="text-align:center;color:#0B2C5A">📂 ملف المريض</h3>
     <p><b>الاسم:</b> ${patient.name}</p>
-    <p><b>الرقم:</b> ${patient.phone||''}</p>
+    <p><b>الرقم:</b> ${patient.phone||''} ${noWa?'<span class="noWaBadge">بدون واتس</span>':''}</p>
+    <div style="display:flex;gap:8px;margin:8px 0">
+      <button class="waBtn" onclick="openWhatsApp('${safePhone}')">💬 واتس</button>
+      <button class="noWaBtn" onclick="toggleNoWhats('${safePhone}','${safeName}')">${noWa?'شيل علامة بدون واتس':'الرقم بدون واتس؟'}</button>
+    </div>
+    <p class="small">لو دوستي واتس والواتس قالك الرقم مش موجود، دوسي "الرقم بدون واتس؟" وهيتعلم.</p>
     <p><b>التشخيص العام:</b> ${patient.note||''}</p>
     <hr>
     <p><b>📅 عدد الزيارات:</b> ${visits.length} زيارة</p>
     <p><b>💰 المبلغ الكلي:</b> ${total} جنيه</p>
     <p><b>✅ الدفع:</b> ${paid} جنيه</p>
     <p><b>⚠️ المتبقي:</b> ${remain} جنيه</p>
+    <hr>
+    <h4>➕ إضافة زيارة من هنا</h4>
+    <input type="date" id="vDate" value="${new Date().toISOString().slice(0,10)}">
+    <input id="vTime" placeholder="الوقت - مثال: 5 مساء">
+    <input id="vNote" placeholder="عملنا فيها ايه؟ - مثال: حشو - خلع - تنظيف">
+    <input type="number" id="vTotal" placeholder="المبلغ الكلي" oninput="calcVisitRemain()">
+    <input type="number" id="vPaid" placeholder="دفع كام؟" oninput="calcVisitRemain()">
+    <input type="number" id="vRemain" placeholder="المتبقي - بيتحسب لوحده" readonly>
+    <button class="btn" onclick="addVisitFromFile('${safeName}','${safePhone}')">حفظ الزيارة</button>
     <hr>
     <h4>كل الزيارات:</h4>
     ${rows}
@@ -439,4 +497,5 @@ async function restoreBackup(event){
 }
 </script>
 </body>
-</html>  
+</html>
+  
